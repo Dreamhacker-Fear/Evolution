@@ -497,6 +497,9 @@ jobs:
           # Procedural creatures do not use that mixer, so remove the unsafe dereference entirely.
           s=s.replace('if(m.userData.mixer)m.userData.mixer.update(1/60);','')
           s=s.replace('root.userData={...root.userData,moving,legs,land};return root;','root.userData={moving,legs,land};return root;')
+          # A previous replacement commented out the model's return statement on the same line.
+          # Restore it so model(g) always returns a Three.js Group with userData.
+          s=s.replace('// GENESIS procedural anatomy stays authoritative; no imported animal meshes.root.userData={moving,legs,land};return root;','root.userData={moving,legs,land};return root;')
           if 'attachAnimal(root,g)' in s or 'function attachAnimal(root,g)' in s:
               raise SystemExit('Third-party animal replacement code still exists')
           
