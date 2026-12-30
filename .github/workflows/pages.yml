@@ -406,7 +406,9 @@ jobs:
             if(typeof model!=='function'||model.__genesisAlbinoWrapped)return;
             const base=model;
             const wrapped=function(g){
-              const root=base(g);
+              let root;
+              try{root=base(g)}catch(e){console.error('GENESIS creature model failed',e)}
+              if(!root)root=new T.Group();
               try{
                 const vals=Object.values(g||{}).filter(v=>typeof v==='number'&&Number.isFinite(v));
                 let h=2166136261;
@@ -545,7 +547,9 @@ jobs:
             if(typeof model!=='function')return;
             const base=model;
             const enhanced=function(g){
-              const root=base(g);
+              let root;
+              try{root=base(g)}catch(e){console.error('GENESIS hybrid model failed',e)}
+              if(!root)root=new T.Group();
               try{
                 const hue=Number(g.hue)||140;
                 const skin=root.userData&&root.userData.albino?lam(0xf1e9d8):mat(hue,58,39);
