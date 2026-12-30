@@ -287,7 +287,7 @@ jobs:
           s=s[:start]+replacement+'\n'+s[end:]
           p.write_text(s)
           p=Path('_site/genesis/worker.js')
-          s=p.read_text().replace("importScripts('sim.js','host.js');","const build=new URL(self.location.href).searchParams.get('build');\\nimportScripts('sim.js?build='+encodeURIComponent(build||'current'),'host.js?build='+encodeURIComponent(build||'current'));")
+          s=p.read_text().replace("importScripts('sim.js','host.js');","const build=new URL(self.location.href).searchParams.get('build');\nimportScripts('sim.js?build='+encodeURIComponent(build||'current'),'host.js?build='+encodeURIComponent(build||'current'));")
           p.write_text(s)
           PY
           mv _site/genesis/* _site/
