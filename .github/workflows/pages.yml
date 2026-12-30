@@ -914,6 +914,25 @@ jobs:
           s=s.replace('min-height:130px;','min-height:105px;')
           p.write_text(s)
           PY
+          # Prevent rail labels from colliding when the panel is narrow.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/genesis/index.html')
+          s=p.read_text()
+          css=r"""
+          <style id="GENESIS_RAIL_TEXT_FIT">
+          #dock,#dock *{box-sizing:border-box!important;min-width:0!important}
+          #dock #tabs{align-items:stretch!important}
+          #dock #tabs button{height:auto!important;min-height:32px!important;max-height:none!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;line-height:1.2!important;letter-spacing:0!important;font-size:clamp(9px,1.8vw,11px)!important;padding:7px 8px!important;text-overflow:clip!important;overflow:visible!important}
+          #dock #speeds button{white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;line-height:1.1!important;font-size:clamp(9px,1.7vw,10px)!important}
+          #genesis-fold{flex:0 0 27px!important}
+          #dock.g-folded #speeds button{white-space:normal!important;overflow-wrap:anywhere!important;min-height:27px!important;line-height:1.05!important}
+          @media(max-width:700px){#dock:not(.g-folded){width:154px!important;max-width:154px!important}#dock:not(.g-folded) #tabs button{font-size:10px!important;padding:7px 6px!important}}
+          </style>
+          """
+          if 'GENESIS_RAIL_TEXT_FIT' not in s:s=s.replace('</head>',css+'\\n</head>',1)
+          p.write_text(s)
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
