@@ -41,7 +41,7 @@ jobs:
           s=s.replace("-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8;","-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8-shade;")
           # Persistent planet-wide glaciation state, saved with the world.
           s=s.replace("-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8-shade;","-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8-shade-42*(S.iceAge||0);")
-          s=s.replace("S.gtemp+=(S.tempGoal+Math.sin(S.t/(YEAR*90))*3-S.gtemp)*.02;S.tempGoal*=.9995;","S.gtemp+=(S.tempGoal+Math.sin(S.t/(YEAR*90))*3-S.gtemp)*.02;S.tempGoal*=.9995;\\n    if(S.iceAgeEnd&&S.t>S.iceAgeEnd)S.iceAge=Math.max(0,(S.iceAge||0)-1/600);else if(S.iceAgeEnd)S.iceAge=Math.min(1,(S.iceAge||0)+1/240);")
+          s=s.replace("S.gtemp+=(S.tempGoal+Math.sin(S.t/(YEAR*90))*3-S.gtemp)*.02;S.tempGoal*=.9995;","S.gtemp+=(S.tempGoal+Math.sin(S.t/(YEAR*90))*3-S.gtemp)*.02;S.tempGoal*=.9995;\n    if(S.iceAgeEnd&&S.t>S.iceAgeEnd)S.iceAge=Math.max(0,(S.iceAge||0)-1/600);else if(S.iceAgeEnd)S.iceAge=Math.min(1,(S.iceAge||0)+1/240);")
           s=s.replace("t:0,nextDisaster:0,gtemp:0","t:0,nextDisaster:0,iceAge:0,iceAgeEnd:0,gtemp:0")
           s=s.replace("S.shrubs=S.shrubs||new Float32Array(N);return S","S.shrubs=S.shrubs||new Float32Array(N);S.iceAge=S.iceAge||0;S.iceAgeEnd=S.iceAgeEnd||0;return S")
           s=s.replace("S.moist[i]+=(equil-S.moist[i])*(.035+S.dry*.2);","S.moist[i]+=(equil-S.moist[i])*(.035+S.dry*.2);\n      if(S.trees[i]>.15)S.moist[i]=clamp(S.moist[i]+S.trees[i]*.0008,0,1);")
@@ -209,6 +209,11 @@ jobs:
           PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
+          # Fail the build if any generated browser script has invalid JavaScript.
+          node --check _site/sim.js
+          node --check _site/worker.js
+          node --check _site/host.js
+          node --check _site/view.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
