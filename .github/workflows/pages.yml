@@ -1160,6 +1160,36 @@ jobs:
           if 'GENESIS_UI_REBUILD_2026_12_30' not in s:s=s.replace('</head>',css+'\\n</head>',1)
           p.write_text(s)
           PY
+          # Keep the navigation rail open while using the world; only the creature action popup stays tiny.
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('_site/genesis/index.html')
+          s=p.read_text()
+          # The rail must start expanded. World clicks must never auto-close an open side panel.
+          s=s.replace("dock.insertBefore(toggle,toggle);dock.classList.add('g-folded');",
+                      "dock.insertBefore(toggle,toggle);dock.classList.remove('g-folded');toggle.textContent='‹';toggle.setAttribute('aria-label','Fold controls');")
+          s=re.sub(r"\\s*document\\.addEventListener\\('pointerdown',e=>\\{\\s*if\\(!dock\\.classList\\.contains\\('g-folded'\\).*?\\n\\s*\\},true\\);", "", s, count=1, flags=re.S)
+          css=r"""
+          <style id="GENESIS_RAIL_STAYS_OPEN">
+          #dock{width:112px!important;max-width:112px!important;min-width:112px!important;max-height:76vh!important;overflow-y:auto!important}
+          #dock.g-folded{width:112px!important;max-width:112px!important;min-width:112px!important}
+          #dock.g-folded #tabs{display:flex!important;flex-direction:column!important}
+          #dock.g-folded>*:not(#genesis-fold):not(#speeds){display:flex!important}
+          #dock.g-folded #tabs button{display:flex!important}
+          #dock #tabs{display:flex!important;flex-direction:column!important;gap:2px!important}
+          #dock #tabs button{width:100%!important;min-height:25px!important;text-align:left!important;padding:4px 6px!important;font:10px/1.15 ui-monospace,Consolas,monospace!important}
+          #dock #speeds{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important}
+          #genesis-fold{display:none!important}
+          /* Only the creature action popup is compact; never shrink the navigation or tab content. */
+          #card{width:132px!important;max-width:132px!important;height:34px!important;min-height:34px!important;max-height:34px!important}
+          #card button{font:10px/1 ui-monospace,Consolas,monospace!important}
+          @media(max-width:700px){#dock{width:106px!important;max-width:106px!important;min-width:106px!important}#dock #tabs button{font-size:9px!important;min-height:24px!important}}
+          </style>
+          """
+          if 'GENESIS_RAIL_STAYS_OPEN' not in s:s=s.replace('</head>',css+'\\n</head>',1)
+          p.write_text(s)
+          PY
           # Keep the existing Follow-to-viewer bridge, but make its panel compact and hide it on close.
           mv _site/genesis/* _site/
           rmdir _site/genesis
