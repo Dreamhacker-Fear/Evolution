@@ -620,7 +620,7 @@ jobs:
           """
               s=s.replace(marker,naming+marker,1)
           s=s.replace("name:'',desc:'',x:c?c.x:0,y:c?c.y:0};","name:genesisSpeciesName(g,id),desc:genesisSpeciesDesc(g),x:c?c.x:0,y:c?c.y:0};",1)
-          old="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.nextDisaster=S.nextDisaster||S.t+YEAR*R(18,8);S.iceAge=S.iceAge||0;S.iceAgeEnd=S.iceAgeEnd||0;return S}"
+          old="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.trees=S.trees||new Float32Array(N);S.shrubs=S.shrubs||new Float32Array(N);return S}"
           new="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.nextDisaster=S.nextDisaster||S.t+YEAR*R(18,8);S.iceAge=S.iceAge||0;S.iceAgeEnd=S.iceAgeEnd||0;for(const [id,sp] of Object.entries(S.species||{})){if(sp&&!sp.name)sp.name=genesisSpeciesName(sp.g,+id);if(sp&&!sp.desc)sp.desc=genesisSpeciesDesc(sp.g)}return S}"
           if old not in s: raise SystemExit('restore migration patch not found')
           s=s.replace(old,new,1)
