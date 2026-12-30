@@ -337,6 +337,62 @@ jobs:
           if grep -R -n -E 'cdnjs\.cloudflare\.com/ajax/libs/three\.js[[:space:]]*/[[:space:]]*r128/examples/js/(loaders/GLTFLoader|utils/SkeletonUtils)' _site/genesis; then
             echo "Legacy Three.js helper URL remains in source app"; exit 1
           fi
+          # Dedicated interactive 3D character inspection view.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/genesis/view.js'); s=p.read_text()
+          if 'GENESIS_3D_CHARACTER_VIEWER' not in s:
+            s += r"""
+          // GENESIS_3D_CHARACTER_VIEWER
+          (() => {
+            const css=document.createElement('style');
+            css.textContent=[
+              '#gcv-open{position:fixed;z-index:80;right:14px;bottom:18px;background:#203528;color:#edf5eb;border:1px solid #718a73;border-radius:9px;padding:10px 13px;font:600 13px system-ui}',
+              '#gcv-panel{position:fixed;z-index:100;inset:4vh 3vw;background:#101914;color:#e8f1e7;border:1px solid #526b59;border-radius:14px;display:none;grid-template-rows:auto 1fr auto;overflow:hidden;font:14px system-ui;box-shadow:0 18px 70px #000b}',
+              '#gcv-head,#gcv-controls{display:flex;align-items:center;gap:9px;padding:11px 14px;background:#1a2920;border-bottom:1px solid #405344}',
+              '#gcv-head strong{flex:1;font-size:15px}#gcv-body{display:grid;grid-template-columns:minmax(0,1fr) 205px;min-height:0}',
+              '#gcv-stage{position:relative;min-width:0;min-height:250px;background:radial-gradient(ellipse at 50% 40%,#293b2d,#101914 70%);touch-action:none}',
+              '#gcv-canvas{display:block;width:100%;height:100%;touch-action:none}#gcv-hint{position:absolute;left:10px;bottom:10px;background:#101914bb;padding:6px 8px;border-radius:6px;font-size:11px;pointer-events:none}',
+              '#gcv-side{padding:13px;background:#17231b;overflow:auto;border-left:1px solid #405344}#gcv-side label{display:block;color:#aabbaa;font-size:12px;margin:12px 0 5px}',
+              '#gcv-side select,#gcv-side input{width:100%;accent-color:#91ad86}#gcv-side select{padding:8px;background:#0f1912;color:#e8f1e7;border:1px solid #526b59;border-radius:7px}',
+              '#gcv-panel button{background:#263a2b;color:#e8f1e7;border:1px solid #607965;border-radius:7px;padding:8px 10px}#gcv-controls{border-top:1px solid #405344;border-bottom:0}#gcv-controls button{flex:1}',
+              '@media(max-width:620px){#gcv-panel{inset:2vh 2vw}#gcv-body{grid-template-columns:1fr;grid-template-rows:minmax(220px,1fr) auto}#gcv-side{border-left:0;border-top:1px solid #405344;max-height:31vh;display:grid;grid-template-columns:1fr 1fr;gap:0 12px}#gcv-side label{margin-top:7px}}'
+            ].join('');
+            document.head.appendChild(css);
+            const open=document.createElement('button');open.id='gcv-open';open.textContent='3D Character Viewer';
+            const panel=document.createElement('section');panel.id='gcv-panel';panel.innerHTML=
+              '<header id="gcv-head"><strong>3D Character Viewer</strong><span id="gcv-count" style="color:#aabbaa;font-size:12px"></span><button id="gcv-close">Close</button></header>'+
+              '<div id="gcv-body"><div id="gcv-stage"><canvas id="gcv-canvas"></canvas><div id="gcv-hint">Drag to rotate · scroll or pinch to zoom</div></div>'+
+              '<aside id="gcv-side"><label for="gcv-species">Species</label><select id="gcv-species"></select><label for="gcv-height">Move up / down</label><input id="gcv-height" type="range" min="-2" max="3" step=".05" value="0"><label for="gcv-spin">Spin speed</label><input id="gcv-spin" type="range" min="0" max="2" step=".05" value=".35"><label for="gcv-zoom">Zoom</label><input id="gcv-zoom" type="range" min="2.5" max="12" step=".1" value="5.2"><p style="grid-column:1/-1;color:#aabbaa;font-size:12px">This viewer is separate from the live world camera. Your creature remains in the simulation.</p></aside></div>'+
+              '<footer id="gcv-controls"><button id="gcv-left">↶ Rotate</button><button id="gcv-right">Rotate ↷</button><button id="gcv-up">Move up</button><button id="gcv-down">Move down</button><button id="gcv-reset">Reset</button></footer>';
+            document.body.append(open,panel);
+            const $=id=>document.getElementById('gcv-'+id);
+            let renderer=null,scene=null,camera=null,turntable=null,activeModel=null,spin=.35,drag=null,zoom=5.2;
+            function speciesList(){try{return Array.isArray(M.species)?M.species.filter(x=>x&&x.g):[]}catch(e){return []}}
+            function clearModel(){if(turntable){while(turntable.children.length)turntable.remove(turntable.children[0]);activeModel=null}}
+            function showSpecies(i){const sp=speciesList()[i];if(!sp||!turntable)return;clearModel();try{activeModel=model(sp.g);if(activeModel){activeModel.position.y=Number($('height').value)||0;turntable.add(activeModel)}}catch(e){$('count').textContent='Preview unavailable'}}
+            function refresh(keep){const arr=speciesList(),sel=$('species'),prior=keep||sel.value;sel.innerHTML='';arr.forEach((sp,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(sp.name||('Species '+(i+1)))+' · '+(sp.n||0);sel.appendChild(o)});$('count').textContent=arr.length+' species';if(arr.length){sel.value=String(Math.max(0,Math.min(arr.length-1,Number(prior)||0)));showSpecies(Number(sel.value))}else{clearModel();$('count').textContent='No discovered species yet'}}
+            function resize(){if(!renderer)return;const stage=$('stage'),w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+            function draw(){requestAnimationFrame(draw);if(turntable)turntable.rotation.y+=spin*.008;if(activeModel)activeModel.position.y=Number($('height').value)||0;if(renderer)renderer.render(scene,camera)}
+            function openViewer(){panel.style.display='grid';if(!renderer){try{renderer=new T.WebGLRenderer({canvas:$('canvas'),antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));scene=new T.Scene();camera=new T.PerspectiveCamera(35,1,.1,100);camera.position.set(0,1.1,zoom);scene.add(new T.HemisphereLight(0xdcebdc,0x263328,2));const key=new T.DirectionalLight(0xfff0d7,2.1);key.position.set(4,6,5);scene.add(key);const fill=new T.DirectionalLight(0x9bb7a0,.8);fill.position.set(-5,2,-4);scene.add(fill);turntable=new T.Group();scene.add(turntable);const floor=new T.Mesh(new T.CircleGeometry(1.7,48),new T.MeshStandardMaterial({color:0x26372b,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.05;scene.add(floor);resize();draw()}catch(e){$('hint').textContent='3D preview could not start on this device';return}}resize();refresh($('species').value)}
+            open.addEventListener('click',openViewer);$('close').addEventListener('click',()=>panel.style.display='none');$('species').addEventListener('change',()=>showSpecies(Number($('species').value)));
+            $('height').addEventListener('input',()=>{if(activeModel)activeModel.position.y=Number($('height').value)});$('spin').addEventListener('input',e=>spin=Number(e.target.value));
+            $('zoom').addEventListener('input',e=>{zoom=Number(e.target.value);if(camera){camera.position.z=zoom;camera.updateProjectionMatrix()}});
+            $('left').addEventListener('click',()=>{if(turntable)turntable.rotation.y-=.35});$('right').addEventListener('click',()=>{if(turntable)turntable.rotation.y+=.35});
+            $('up').addEventListener('click',()=>{$('height').value=Math.min(3,Number($('height').value)+.2);if(activeModel)activeModel.position.y=Number($('height').value)});
+            $('down').addEventListener('click',()=>{$('height').value=Math.max(-2,Number($('height').value)-.2);if(activeModel)activeModel.position.y=Number($('height').value)});
+            $('reset').addEventListener('click',()=>{if(turntable)turntable.rotation.set(0,0,0);$('height').value=0;$('spin').value=.35;spin=.35;$('zoom').value=5.2;zoom=5.2;if(camera){camera.position.set(0,1.1,zoom);camera.lookAt(0,0,0)}if(activeModel)activeModel.position.y=0});
+            const canvas=$('canvas');canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});
+            canvas.addEventListener('pointermove',e=>{if(!drag||!turntable)return;turntable.rotation.y+=(e.clientX-drag.x)*.012;turntable.rotation.x=Math.max(-.8,Math.min(.8,turntable.rotation.x+(e.clientY-drag.y)*.009));drag={x:e.clientX,y:e.clientY}});
+            canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
+            canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(2.5,Math.min(12,zoom+e.deltaY*.008));$('zoom').value=zoom;if(camera){camera.position.z=zoom;camera.updateProjectionMatrix()}},{passive:false});
+            if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe($('stage'));else addEventListener('resize',resize);
+            setInterval(()=>{if(panel.style.display==='grid')refresh($('species').value)},5000);
+          })();
+          """
+            p.write_text(s)
+          p=Path('_site/genesis/sw.js');p.write_text(p.read_text().replace('genesis-2','genesis-3'))
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
