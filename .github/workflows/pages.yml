@@ -602,28 +602,15 @@ jobs:
           p.write_text(s)
           
           # Automatic disasters are already scheduled in the core patch above; keep that single scheduler.
-          # Species names are generated locally and deterministically; no paid AI service is needed.
-          marker="function classify(g,parentSp,c){"
-          if marker not in s: raise SystemExit('species classifier not found')
-          if 'function genesisSpeciesName(' not in s:
-              naming="""const GENESIS_NAME_PARTS=['a','be','ci','do','el','fa','gu','ha','io','ju','ka','li','mo','na','or','pe'];
-          function genesisSpeciesName(g,id){
-            const p=GENESIS_NAME_PARTS,genus=g[G.gills]>.68?'Pelagion':g[G.limbs]>=2?'Terravus':g[G.fins]>.42?'Nerivus':'Micrion';
-            const epithet=p[id&15]+p[(id>>4)&15]+p[(id>>8)&15]+p[(id>>12)&15];
-            return genus+' '+epithet;
-          }
-          function genesisSpeciesDesc(g){
-            const habitat=g[G.gills]>.68?'aquatic':g[G.gills]>.3?'amphibious':g[G.limbs]>=2?'terrestrial':'soft-bodied';
-            const diet=g[G.meat]>.62?'predatory':g[G.plant]>.62?'plant-feeding':'omnivorous';
-            return 'A '+habitat+', '+diet+' lineage shaped by its local environment.';
-          }
-          """
-              s=s.replace(marker,naming+marker,1)
-          s=s.replace("name:'',desc:'',x:c?c.x:0,y:c?c.y:0};","name:genesisSpeciesName(g,id),desc:genesisSpeciesDesc(g),x:c?c.x:0,y:c?c.y:0};",1)
+          # Migrate species names on old saves without changing the saved world.
+          # Preserve the existing local taxon naming system and fill names for older saved species.
+          p=root/'sim.js'
+          s=p.read_text()
           old="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.trees=S.trees||new Float32Array(N);S.shrubs=S.shrubs||new Float32Array(N);return S}"
-          new="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.nextDisaster=S.nextDisaster||S.t+YEAR*R(18,8);S.iceAge=S.iceAge||0;S.iceAgeEnd=S.iceAgeEnd||0;for(const [id,sp] of Object.entries(S.species||{})){if(sp&&!sp.name)sp.name=genesisSpeciesName(sp.g,+id);if(sp&&!sp.desc)sp.desc=genesisSpeciesDesc(sp.g)}return S}"
-          if old not in s: raise SystemExit('restore migration patch not found')
+          new="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.trees=S.trees||new Float32Array(N);S.shrubs=S.shrubs||new Float32Array(N);for(const [id,sp] of Object.entries(S.species||{})){if(sp&&!sp.name)sp.name=taxonName(sp.g,+id)}return S}"
+          if old not in s: raise SystemExit('existing restore function not found for species-name migration')
           s=s.replace(old,new,1)
+          p.write_text(s)
           
           # Spawn creates a living member of the selected species inside the real simulation.
           if 'function spawnSpecies(sp,x,y)' not in s:
