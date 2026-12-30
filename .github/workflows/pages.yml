@@ -684,16 +684,12 @@ jobs:
           td{border-color:#34483a!important;padding:6px 7px!important}
           canvas.chart{background:#17231b!important;border:1px solid #304536}
           label{color:#d6e0d1!important}
+          #genesis-update{background:rgba(22,34,25,.97)!important;border-color:#78906c!important;color:#e5ecdf!important}
+          #genesis-refresh{background:#4a6949!important;border-color:#94ad86!important;color:#fff!important}
           @media(max-width:390px){#tabs button{font-size:10px!important;padding:8px 1px!important}#sheet,#card{left:6px!important;right:6px!important}}
           </style>
           """
               s=s.replace('</head>',style+'\n</head>',1)
-          p.write_text(s)
-          
-          # Bump cache so phones fetch the updated app while keeping the saved world in IndexedDB.
-          p=root/'sw.js'
-          s=p.read_text()
-          s=re.sub(r"const C='genesis-[^']+'","const C='genesis-5'",s, count=1)
           p.write_text(s)
           
           PY
