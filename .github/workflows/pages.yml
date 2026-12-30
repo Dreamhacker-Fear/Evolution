@@ -1169,7 +1169,7 @@ jobs:
           # The rail must start expanded. World clicks must never auto-close an open side panel.
           s=s.replace("dock.insertBefore(toggle,toggle);dock.classList.add('g-folded');",
                       "dock.insertBefore(toggle,toggle);dock.classList.remove('g-folded');toggle.textContent='‹';toggle.setAttribute('aria-label','Fold controls');")
-          s=re.sub(r"\\s*document\\.addEventListener\\('pointerdown',e=>\\{\\s*if\\(!dock\\.classList\\.contains\\('g-folded'\\).*?\\n\\s*\\},true\\);", "", s, count=1, flags=re.S)
+          s=re.sub(r"\s*document\.addEventListener\('pointerdown',e=>\{\s*if\(!dock\.classList\.contains\('g-folded'\).*?\n\s*\},true\);", "", s, count=1, flags=re.S)
           css=r"""
           <style id="GENESIS_RAIL_STAYS_OPEN">
           #dock{width:112px!important;max-width:112px!important;min-width:112px!important;max-height:76vh!important;overflow-y:auto!important}
