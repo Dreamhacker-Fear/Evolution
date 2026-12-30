@@ -175,6 +175,43 @@ jobs:
           p=Path('_site/genesis/index.html')
           s=p.read_text().replace('<script src="view.js"></script>', '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/loaders/GLTFLoader.js"></script>\n<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/utils/SkeletonUtils.js"></script>\n<script src="view.js"></script>')
           p.write_text(s)
+          # Capture browser-only failures that Node syntax checks cannot detect.
+          p=Path('_site/genesis/index.html')
+          s=p.read_text()
+          diagnostic=r"""<script>
+          (() => {
+            const errors=[];
+            const show=(kind,message)=>{
+              errors.push(kind+': '+String(message||'unknown error'));
+              let panel=document.getElementById('genesis-runtime-diagnostic');
+              if(!panel){
+                panel=document.createElement('div');
+                panel.id='genesis-runtime-diagnostic';
+                panel.style.cssText='position:fixed;z-index:100000;top:76px;left:12px;right:12px;padding:12px;background:#30151b;border:1px solid #e07a88;border-radius:10px;color:#fff;font:13px/1.45 system-ui;overflow-wrap:anywhere;max-height:34vh;overflow:auto';
+                document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(panel));
+              }
+              const render=()=>{
+                if(!panel.isConnected&&document.body)document.body.appendChild(panel);
+                panel.innerHTML='<b>GENESIS engine diagnostic</b><br>'+errors.map(x=>x.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))).join('<br>');
+              };
+              render();
+            };
+            addEventListener('error',e=>{
+              if(e.target&&e.target.tagName==='SCRIPT')show('Script failed to load',e.target.src);
+              else show('JavaScript error',(e.message||'error')+' '+(e.filename||'')+':'+(e.lineno||0));
+            },true);
+            addEventListener('unhandledrejection',e=>show('Unhandled promise',e.reason&&e.reason.stack||e.reason));
+            addEventListener('DOMContentLoaded',()=>{
+              setTimeout(()=>{
+                if(document.body&&/The engine could not load/i.test(document.body.innerText)){
+                  if(!errors.length)show('Engine startup failed','No uncaught browser error was captured. The engine worker may have failed to initialize or respond.');
+                }
+              },2500);
+            });
+          })();
+          </script>"""
+          s=s.replace('</head>',diagnostic+'\\n</head>')
+          p.write_text(s)
           p=Path('_site/genesis/view.js'); s=p.read_text()
           helper=r"""
           const animalLoader=T.GLTFLoader?new T.GLTFLoader():null,animalCache=new Map();
