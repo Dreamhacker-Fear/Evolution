@@ -16,10 +16,63 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Prepare site
+      - name: Extract and improve the app
         run: |
           mkdir -p _site
           unzip -q genesis.zip -d _site
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/genesis/sim.js'); s=p.read_text()
+          s=s.replace("function classify(g,parentSp,c){", """function taxonName(g,id){
+            const a=['Aqua','Terra','Silva','Luma','Nema','Vita','Cera','Mira','Arbor','Fera','Ptera','Mollu'];
+            const b=['ensis','alis','ivora','formis','poda','therma','phaga','myces','donta','nura','saurus','ella'];
+            const x=(id*2654435761>>>0),y=(Math.floor(g[G.hue]*17+g[G.size]*31+g[G.segments]*13)>>>0);
+            const genus=a[x%a.length]+a[(x>>>5)%a.length].toLowerCase();
+            const species=b[y%b.length]+(g[G.limbs]>=2?'poda':g[G.fins]>.5?'pinna':g[G.wings]>.5?'vola':'');
+            return genus+' '+species;
+          }
+          function classify(g,parentSp,c){""")
+          s=s.replace("if(p&&distance(g,p.g)<2.1)return p.id;","if(p&&distance(g,p.g)<1.55)return p.id;")
+          s=s.replace("if(s&&s.n&&distance(g,s.g)<1.6)return id;","if(s&&s.n&&distance(g,s.g)<1.25)return id;")
+          s=s.replace("name:'',desc:'',x:c?c.x:0,y:c?c.y:0","name:taxonName(g,id),desc:'',x:c?c.x:0,y:c?c.y:0")
+          s=s.replace("const season=Math.sin(S.t/YEAR*Math.PI*2)*14*Math.sin(lat)*(water?.4:1);","const canopy=S.trees?S.trees[i]||0:0;\\n  const season=Math.sin(S.t/YEAR*Math.PI*2)*14*Math.sin(lat)*(water?.4:1);\\n  const shade=canopy*.9;")
+          s=s.replace("-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8;","-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8-shade;")
+          s=s.replace("S.moist[i]+=(equil-S.moist[i])*(.035+S.dry*.2);","S.moist[i]+=(equil-S.moist[i])*(.035+S.dry*.2);\\n      if(S.trees[i]>.15)S.moist[i]=clamp(S.moist[i]+S.trees[i]*.0008,0,1);")
+          s=s.replace("const cap=10*warm*depth*wet*high*(water?.8:cells.soil[i])*(1+S.nutrient[i]*.5+S.nutrientBoost);","""const cap=10*warm*depth*wet*high*(water?.8:cells.soil[i])*(1+S.nutrient[i]*.5+S.nutrientBoost);
+            if(!water){
+              const treeSuit=clamp((t+8)/24,0,1)*clamp((S.moist[i]-.18)*1.8,0,1)*clamp((cells.elev[i]-.51)*22,0,1);
+              const shrubSuit=clamp((t+12)/30,0,1)*clamp((S.moist[i]-.08)*1.7,0,1);
+              const seedNearby=(S.trees[i-W>=0?i-W:i]+S.trees[i+W<N?i+W:i]+S.trees[y*W+wrap(i%W+1)]+S.trees[y*W+wrap(i%W-1)])*.25;
+              const treeCap=treeSuit*clamp(.22+seedNearby*1.15,0,1);
+              S.trees[i]=clamp(S.trees[i]+treeCap*.0028*(1-S.trees[i])-(1-treeSuit)*.00018,0,1);
+              S.shrubs[i]=clamp(S.shrubs[i]+shrubSuit*.0012*(1-S.shrubs[i])-.00035*S.trees[i],0,1);
+            }else{S.trees[i]*=.9995;S.shrubs[i]*=.998;}""")
+          s=s.replace("S.plants=new Float32Array(N);S.detritus=new Float32Array(N);","S.plants=new Float32Array(N);S.trees=new Float32Array(N);S.shrubs=new Float32Array(N);S.detritus=new Float32Array(N);")
+          s=s.replace("S.plants[i]=cells.elev[i]<=SEA?3:0","S.plants[i]=cells.elev[i]<=SEA?3:0;S.trees[i]=0;S.shrubs[i]=cells.elev[i]>SEA?.08:0")
+          s=s.replace("let fx=0,fy=0,best=(S.plants[i]*g[G.plant]+S.detritus[i]*g[G.scav])*1.05;","let fx=0,fy=0,best=((S.plants[i]+S.shrubs[i]*2)*g[G.plant]+S.detritus[i]*g[G.scav])*1.05;")
+          s=s.replace("let v=S.plants[j]*g[G.plant]+S.detritus[j]*g[G.scav];","let v=(S.plants[j]+S.shrubs[j]*2)*g[G.plant]+S.detritus[j]*g[G.scav];")
+          s=s.replace("const a=Math.min(S.plants[i],mouth*.7*g[G.plant]);if(a>.01){S.plants[i]-=a;c.e+=a*g[G.plant]*.8*(1-g[G.meat]*.4);","const fromGrass=Math.min(S.plants[i],mouth*.7*g[G.plant]);const fromShrub=Math.min(S.shrubs[i]*2,mouth*.35*g[G.plant]);const a=fromGrass+fromShrub;if(a>.01){S.plants[i]-=fromGrass;S.shrubs[i]=Math.max(0,S.shrubs[i]-fromShrub*.5);c.e+=a*g[G.plant]*.8*(1-g[G.meat]*.4);")
+          s=s.replace("const legs=Math.floor(g[G.limbs]),swim=.35+g[G.fins]*.8+g[G.gills]*.1,walk=.12+Math.min(legs,6)*.13*(.5+g[G.limbLen]*.5);","const legs=Math.floor(g[G.limbs]),swim=.28+g[G.fins]*.9+g[G.gills]*.12,walk=legs<2?.012:.07+Math.min(4,Math.floor(legs/2))*.16*(.45+g[G.limbLen]*.55);")
+          s=s.replace("Math.floor(g[G.limbs])*.005","Math.floor(g[G.limbs])*.003")
+          s=s.replace("function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);return S}","function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.trees=S.trees||new Float32Array(N);S.shrubs=S.shrubs||new Float32Array(N);return S}")
+          s=s.replace("biomass:Math.round(L.reduce((a,c)=>a+c.g[G.size],0)),vegetation:Math.round(veg),deadmatter","biomass:Math.round(L.reduce((a,c)=>a+c.g[G.size],0)),vegetation:Math.round(veg),trees:Math.round(S.trees.reduce((a,v)=>a+v,0)),deadmatter")
+          p.write_text(s)
+          p=Path('_site/genesis/host.js'); s=p.read_text().replace("plants:S.plants.slice(),temp:S.tempC.slice()","plants:S.plants.slice(),trees:S.trees.slice(),shrubs:S.shrubs.slice(),temp:S.tempC.slice()"); p.write_text(s)
+          p=Path('_site/genesis/view.js'); s=p.read_text()
+          s=s.replace("const tuftM=new T.InstancedMesh(new T.ConeGeometry(.3,1,5).translate(0,.45,0),lam(0x3f8f3a),12000),rockM","const tuftM=new T.InstancedMesh(new T.ConeGeometry(.3,1,5).translate(0,.45,0),lam(0x3f8f3a),12000),treeTrunkM=new T.InstancedMesh(new T.CylinderGeometry(.13,.22,1,6).translate(0,.5,0),lam(0x65452d),5000),treeCanopyM=new T.InstancedMesh(new T.ConeGeometry(1,1,7).translate(0,.5,0),lam(0x286b35),5000),shrubM=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),lam(0x397d3b),6000),rockM")
+          s=s.replace("tuftM.frustumCulled=rockM.frustumCulled=false;scene.add(tuftM,rockM);","tuftM.frustumCulled=treeTrunkM.frustumCulled=treeCanopyM.frustumCulled=shrubM.frustumCulled=rockM.frustumCulled=false;scene.add(tuftM,treeTrunkM,treeCanopyM,shrubM,rockM);")
+          s=s.replace("let a=0,b=0;const rad","let a=0,b=0,tr=0,sh=0;const rad")
+          s=s.replace("const put=(mesh,n,x,y,s)=>{dir(x,y,v);o.position.copy(v).multiplyScalar(heightAt(x,y)-.05);o.quaternion.setFromUnitVectors(up,v);o.scale.setScalar(s);o.updateMatrix();mesh.setMatrixAt(n,o.matrix)};","const put=(mesh,n,x,y,s)=>{dir(x,y,v);o.position.copy(v).multiplyScalar(heightAt(x,y)-.05);o.quaternion.setFromUnitVectors(up,v);o.scale.setScalar(s);o.updateMatrix();mesh.setMatrixAt(n,o.matrix)};\\n  const putTree=(x,y,h,w)=>{dir(x,y,v);o.position.copy(v).multiplyScalar(heightAt(x,y)-.02);o.quaternion.setFromUnitVectors(up,v);o.scale.set(w,h,w);o.updateMatrix();treeTrunkM.setMatrixAt(tr,o.matrix);o.position.copy(v).multiplyScalar(heightAt(x,y)+h*.43);o.scale.set(w*2.15,h*.58,w*2.15);o.updateMatrix();treeCanopyM.setMatrixAt(tr,o.matrix);tr++};")
+          s=s.replace("const count=Math.min(cfg.quality*5,p*cfg.quality*.8|0);","const count=Math.min(cfg.quality*5,p*cfg.quality*.8|0);\\n    const canopy=maps.trees?maps.trees[i]:0,bush=maps.shrubs?maps.shrubs[i]:0;\\n    if(land&&canopy>.16&&tr<5000&&rnd(i,91)<canopy){const x=tx+rnd(i,92),y=ty+rnd(i,93),h=2.8+canopy*3.8+rnd(i,94)*1.2,w=.45+canopy*.35;putTree(x,y,h,w)}\\n    if(land&&bush>.2&&sh<6000&&rnd(i,95)<bush){const x=tx+rnd(i,96),y=ty+rnd(i,97);put(shrubM,sh++,x,y,.45+bush*.65)}")
+          s=s.replace("tuftM.count=a;rockM.count=b;tuftM.instanceMatrix.needsUpdate=rockM.instanceMatrix.needsUpdate=true;","tuftM.count=a;treeTrunkM.count=treeCanopyM.count=tr;shrubM.count=sh;rockM.count=b;tuftM.instanceMatrix.needsUpdate=treeTrunkM.instanceMatrix.needsUpdate=treeCanopyM.instanceMatrix.needsUpdate=shrubM.instanceMatrix.needsUpdate=rockM.instanceMatrix.needsUpdate=true;")
+          s=s.replace("const n=clamp(Math.floor(g.segments),1,8),legs=Math.floor(g.limbs),hue","const n=clamp(Math.floor(g.segments),1,8),legs=Math.floor(g.limbs/2)*2,hue")
+          s=s.replace("for(let k=0;k<legs;k++){const d=k%2?1:-1,z=-((k/2|0)+.5)/Math.ceil(legs/2)*(n-1)*.6*long,len=.3+g.limbLen*.6,q=add(rod,dark,d*(.42+len*.3),-.25-len*.25,z,.07+g.muscle*.04,len,.07+g.muscle*.04);q.rotation.z=d*.7;moving.push([q,'leg',k*1.7])}","for(let k=0;k<legs;k++){const side=k%2?1:-1,pair=Math.floor(k/2),z=-(pair+.5)/Math.max(1,Math.ceil(legs/2))*(n-1)*.6*long,len=.32+g.limbLen*.72,hip=side*(.42+len*.28),leg=add(rod,dark,hip,-.12-len*.28,z,.075+g.muscle*.045,len*.62,.075+g.muscle*.045),foot=add(rod,skin,hip+side*.08,-.28-len*.62,z,.055+g.muscle*.025,len*.48,.055+g.muscle*.025);leg.rotation.z=side*.45;foot.rotation.z=-side*.18;moving.push([leg,'leg',k*1.7],[foot,'leg',k*1.7+1])}")
+          s=s.replace("for(const s of M.species)if(s.n>=5||(s.name&&s.peak>=20))chain(s).forEach(a=>show.add(a.id));","for(const s of M.species)chain(s).forEach(a=>show.add(a.id));")
+          s=s.replace("['vegetation','plants and algae'],['deadmatter'","['vegetation','plants and algae'],['trees','tree biomass'],['deadmatter'")
+          p.write_text(s)
+          p=Path('_site/genesis/sw.js'); p.write_text(p.read_text().replace('genesis-1','genesis-2'))
+          p=Path('_site/genesis/index.html'); p.write_text(p.read_text().replace('<title>GENESIS</title>','<title>GENESIS — Living Planet</title>\\n<meta name="description" content="Watch a living planet evolve from its first cell. Explore species, ecosystems, forests and the evolutionary tree.">\\n<meta name="theme-color" content="#04060d">'))
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
       - uses: actions/upload-pages-artifact@v3
