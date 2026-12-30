@@ -39,6 +39,11 @@ jobs:
           s=s.replace("name:'',desc:'',x:c?c.x:0,y:c?c.y:0","name:taxonName(g,id),desc:'',x:c?c.x:0,y:c?c.y:0")
           s=s.replace("const season=Math.sin(S.t/YEAR*Math.PI*2)*14*Math.sin(lat)*(water?.4:1);","const canopy=S.trees?S.trees[i]||0:0;\n  const season=Math.sin(S.t/YEAR*Math.PI*2)*14*Math.sin(lat)*(water?.4:1);\n  const shade=canopy*.9;")
           s=s.replace("-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8;","-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8-shade;")
+          # Persistent planet-wide glaciation state, saved with the world.
+          s=s.replace("-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8-shade;","-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8-shade-42*(S.iceAge||0);")
+          s=s.replace("S.gtemp+=(S.tempGoal+Math.sin(S.t/(YEAR*90))*3-S.gtemp)*.02;S.tempGoal*=.9995;","S.gtemp+=(S.tempGoal+Math.sin(S.t/(YEAR*90))*3-S.gtemp)*.02;S.tempGoal*=.9995;\\n    if(S.iceAgeEnd&&S.t>S.iceAgeEnd)S.iceAge=Math.max(0,(S.iceAge||0)-1/600);else if(S.iceAgeEnd)S.iceAge=Math.min(1,(S.iceAge||0)+1/240);")
+          s=s.replace("t:0,nextDisaster:0,gtemp:0","t:0,nextDisaster:0,iceAge:0,iceAgeEnd:0,gtemp:0")
+          s=s.replace("S.shrubs=S.shrubs||new Float32Array(N);return S","S.shrubs=S.shrubs||new Float32Array(N);S.iceAge=S.iceAge||0;S.iceAgeEnd=S.iceAgeEnd||0;return S")
           s=s.replace("S.moist[i]+=(equil-S.moist[i])*(.035+S.dry*.2);","S.moist[i]+=(equil-S.moist[i])*(.035+S.dry*.2);\n      if(S.trees[i]>.15)S.moist[i]=clamp(S.moist[i]+S.trees[i]*.0008,0,1);")
           s=s.replace("const cap=10*warm*depth*wet*high*(water?.8:cells.soil[i])*(1+S.nutrient[i]*.5+S.nutrientBoost);","""const cap=10*warm*depth*wet*high*(water?.8:cells.soil[i])*(1+S.nutrient[i]*.5+S.nutrientBoost);
             if(!water){
@@ -88,7 +93,7 @@ jobs:
             if(S.t>=(S.nextDisaster||YEAR*10)){
               const kinds=['iceage','heatwave','drought','volcano','quake'];
               const k=kinds[(rngNext()*kinds.length)|0];
-              if(k==='iceage'){S.tempGoal=Math.max(S.tempGoal-5,-8);event('A gradual ice age begins. Polar ice expands while warmer refuges remain.')}
+              if(k==='iceage'){S.iceAge=Math.max(S.iceAge||0,.05);S.iceAgeEnd=S.t+YEAR*100;event('A global ice age begins and gradually expands across the planet.')}
               else if(k==='heatwave'){S.tempGoal=Math.min(S.tempGoal+3,8);event('A long warming period begins.')}
               else if(k==='drought'){S.dry=Math.max(S.dry,.42);event('A regional drought begins. Wetlands and coasts remain refuges.')}
               else disaster(k);
@@ -96,7 +101,7 @@ jobs:
             }""")
           s=s.replace("t:0,gtemp:0", "t:0,nextDisaster:0,gtemp:0")
           s=s.replace("cells=geography(seed);", "S.nextDisaster=S.t+YEAR*R(18,8);\n  cells=geography(seed);",1)
-          s=s.replace("else if(k==='iceage'){S.tempGoal-=13;event('You trigger an ice age.')}", "else if(k==='iceage'){S.tempGoal=Math.max(-8,S.tempGoal-5);event('A gradual ice age begins. Warmer refuges remain.')}")
+          s=s.replace("else if(k==='iceage'){S.iceAge=Math.max(S.iceAge||0,.05);S.iceAgeEnd=S.t+YEAR*100;event('A global ice age begins and gradually expands across the planet.')}", "else if(k==='iceage'){S.tempGoal=Math.max(-8,S.tempGoal-5);event('A gradual ice age begins. Warmer refuges remain.')}")
           p.write_text(s)
           # Increase creature mesh resolution and improve anatomical proportions.
           p=Path('_site/genesis/view.js'); s=p.read_text()
