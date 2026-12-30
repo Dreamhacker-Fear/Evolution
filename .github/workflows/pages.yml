@@ -493,6 +493,9 @@ jobs:
           if a>=0 and b>a:
               s=s[:a]+s[b:]
           s=s.replace('attachAnimal(root,g);','')
+          # The old imported-model animation hook can receive an undefined mesh during zoom/LOD changes.
+          # Procedural creatures do not use that mixer, so remove the unsafe dereference entirely.
+          s=s.replace('if(m.userData.mixer)m.userData.mixer.update(1/60);','')
           s=s.replace('root.userData={...root.userData,moving,legs,land};return root;','root.userData={moving,legs,land};return root;')
           if 'attachAnimal(root,g)' in s or 'function attachAnimal(root,g)' in s:
               raise SystemExit('Third-party animal replacement code still exists')
