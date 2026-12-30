@@ -176,6 +176,23 @@ jobs:
           curl -fsSL https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js -o _site/genesis/SkeletonUtils.js
           node --check _site/genesis/GLTFLoader.js
           node --check _site/genesis/SkeletonUtils.js
+          # Rewrite every remaining legacy CDN reference in the published app,
+          # including dynamically injected loader URLs in JavaScript files.
+          python - <<'PY'
+          from pathlib import Path
+          root=Path('_site/genesis')
+          for p in root.rglob('*'):
+              if p.is_file() and p.suffix in ('.html','.js'):
+                  s=p.read_text(errors='ignore')
+                  s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/loaders/GLTFLoader.js','GLTFLoader.js')
+                  s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/utils/SkeletonUtils.js','SkeletonUtils.js')
+                  s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/three.js /r128/examples/js/loaders/GLTFLoader.js','GLTFLoader.js')
+                  s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/three.js /r128/examples/js/utils/SkeletonUtils.js','SkeletonUtils.js')
+                  p.write_text(s)
+          PY
+          if grep -R -n -E 'cdnjs.cloudflare.com/ajax/libs/three.js.*/examples/js/(loaders/GLTFLoader|utils/SkeletonUtils)' _site/genesis; then
+            echo "Legacy Three.js helper URL remains in published app"; exit 1
+          fi
           python - <<'PY'
           from pathlib import Path
           p=Path('_site/genesis/index.html')
