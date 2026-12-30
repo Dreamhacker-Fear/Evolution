@@ -476,6 +476,293 @@ jobs:
           p.write_text(s)
           p=Path('_site/genesis/sw.js');s=p.read_text().replace('genesis-3','genesis-4');p.write_text(s)
           PY
+
+          # GENESIS functional systems: procedural anatomy, follow inspection, spawning and scheduled disasters.
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path('_site/genesis')
+          
+          # Remove the late-added third-party GLB replacement path. The procedural model is the source of truth.
+          p=root/'view.js'
+          s=p.read_text()
+          a=s.find('const animalLoader=T.GLTFLoader?')
+          b=s.find('function model(g){',a)
+          if a>=0 and b>a:
+              s=s[:a]+s[b:]
+          s=s.replace('attachAnimal(root,g);','')
+          s=s.replace('root.userData={...root.userData,moving,legs,land};return root;','root.userData={moving,legs,land};return root;')
+          if 'attachAnimal(root,g)' in s or 'function attachAnimal(root,g)' in s:
+              raise SystemExit('Third-party animal replacement code still exists')
+          
+          # Species inspection follows the selected creature, rather than a separate floating tool.
+          if 'GENESIS_FOLLOW_VIEWER_BRIDGE' not in s:
+              s += r"""
+          // GENESIS_FOLLOW_VIEWER_BRIDGE
+          (() => {
+            const css=document.createElement('style');
+            css.textContent='#gcv-open{display:none!important}';
+            document.head.appendChild(css);
+            const openForSpecies=(sid)=>{
+              const trigger=document.getElementById('gcv-open');
+              if(trigger)trigger.click();
+              setTimeout(()=>{
+                const arr=Array.isArray(M.species)?M.species:[];
+                const index=arr.findIndex(x=>x&&Number(x.id)===Number(sid));
+                const select=document.getElementById('gcv-species');
+                if(index>=0&&select){
+                  select.value=String(index);
+                  select.dispatchEvent(new Event('change'));
+                }
+              },0);
+            };
+            document.addEventListener('click',e=>{
+              const button=e.target&&e.target.closest?e.target.closest('button,[role="button"],a'):null;
+              if(!button||!/^follow(?:\s+creature)?$/i.test((button.innerText||button.getAttribute('aria-label')||'').trim()))return;
+              setTimeout(()=>{
+                let sid=0;
+                try{
+                  if(typeof followSp!=='undefined'&&followSp)sid=followSp;
+                  if(!sid&&typeof follow!=='undefined'&&follow&&typeof snap!=='undefined'&&snap){
+                    for(let i=0;i<snap.length;i+=26)if(snap[i]===follow){sid=snap[i+4];break;}
+                  }
+                  if(!sid&&typeof sel!=='undefined'&&sel)sid=sel.sp||0;
+                }catch(e){}
+                if(sid)openForSpecies(sid);
+              },0);
+            },true);
+          })();
+          """
+          p.write_text(s)
+          
+          # Hybrid anatomy: retain fish-like bodies while independently expressing legs, gills and webbed feet.
+          p=root/'view.js'
+          s=p.read_text()
+          if 'GENESIS_HYBRID_ANATOMY' not in s:
+              s += r"""
+          // GENESIS_HYBRID_ANATOMY: original procedural additions, driven by evolved traits.
+          (() => {
+            if(typeof model!=='function')return;
+            const base=model;
+            const enhanced=function(g){
+              const root=base(g);
+              try{
+                const hue=Number(g.hue)||140;
+                const skin=root.userData&&root.userData.albino?lam(0xf1e9d8):mat(hue,58,39);
+                const dark=root.userData&&root.userData.albino?lam(0xe4ddcf):mat(hue,48,27);
+                const add=(geo,material,x,y,z,sx,sy,sz)=>{
+                  const mesh=new T.Mesh(geo,material);
+                  mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);root.add(mesh);return mesh;
+                };
+                // Gill slits remain visible even when the animal also has walking limbs.
+                if(Number(g.gills)>.22){
+                  for(const side of [-1,1])for(let k=0;k<3;k++){
+                    const slit=add(rod,dark,side*.43,.08,.22-k*.13,.018,.105,.018);
+                    slit.rotation.z=side*.24;
+                  }
+                }
+                // Amphibious lineages get broad webbed feet without losing their fish-shaped trunk.
+                if(Number(g.gills)>.42&&Number(g.limbs)>=1.5){
+                  for(const side of [-1,1]){
+                    add(ball,skin,side*.47,-.48,.13,.19,.065,.24);
+                    for(let toe=0;toe<3;toe++){
+                      const t=add(rod,skin,side*(.42+.08*toe),-.49,.28+toe*.045,.018,.09,.018);
+                      t.rotation.x=1.1;
+                    }
+                  }
+                }
+                // Gradual upright precursor anatomy from existing genes; not an instant human transformation.
+                const upright=clamp((Number(g.social)-.5)*1.5+(Number(g.curio)-.5)*1.25+
+                  (Number(g.limbLen)-.9)*.3+(Number(g.life)-3)*.055,0,1);
+                if(upright>.48&&Number(g.limbs)>=2&&Number(g.limbs)<4){
+                  const scale=.35+upright*.65;
+                  add(ball,skin,0,.25,.18,.29*scale,.42*scale,.27*scale);
+                  add(ball,skin,0,.72*scale,.28,.21*scale,.23*scale,.2*scale);
+                  for(const side of [-1,1]){
+                    const arm=add(rod,skin,side*.36*scale,.34*scale,.31,.055*scale,.3*scale,.055*scale);
+                    arm.rotation.z=side*.42;
+                    add(ball,skin,side*.43*scale,.13*scale,.34,.09*scale,.075*scale,.09*scale);
+                  }
+                  root.userData=root.userData||{};root.userData.uprightPrecursor=true;
+                }
+              }catch(e){}
+              return root;
+            };
+            enhanced.__genesisHybridWrapped=true;model=enhanced;
+          })();
+          """
+          p.write_text(s)
+          
+          # Add a real spawn action to the species detail panel.
+          needle="box.append(btn('follow',()=>goSpecies(s.id)),btn(compare===s.id?'picked for compare':'compare'"
+          replacement="box.append(btn('follow',()=>goSpecies(s.id)),btn('spawn at map center',()=>{send({type:'spawn',sp:s.id,x:view.x,y:view.y});$('top').textContent='Spawn request: '+nameOf(s.id)}),btn(compare===s.id?'picked for compare':'compare'"
+          if needle not in s:
+              raise SystemExit('Could not locate species detail buttons for spawn integration')
+          s=s.replace(needle,replacement,1)
+          p.write_text(s)
+          
+          # Add persistent, scheduled natural disasters and a gradual ice-age climate variable.
+          p=root/'sim.js'
+          s=p.read_text()
+          old="return -18+48*Math.pow(Math.cos(lat),1.3)+season-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8;"
+          new="return -18+48*Math.pow(Math.cos(lat),1.3)+season-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8-6*(S.iceAge||0);"
+          if old not in s: raise SystemExit('tempAt formula not found')
+          s=s.replace(old,new,1)
+          old="""    S.gtemp+=(S.tempGoal+Math.sin(S.t/(YEAR*90))*3-S.gtemp)*.02;S.tempGoal*=.9995;
+              S.ash*=.97;S.nutrientBoost*=.995;"""
+          new="""    S.gtemp+=(S.tempGoal+Math.sin(S.t/(YEAR*90))*3-S.gtemp)*.02;S.tempGoal*=.9995;
+              if(S.iceAgeEnd&&S.t<S.iceAgeEnd)S.iceAge=Math.min(1,(S.iceAge||0)+.02);
+              else if(S.iceAge>0)S.iceAge=Math.max(0,S.iceAge-.012);
+              S.ash*=.97;S.nutrientBoost*=.995;"""
+          if old not in s: raise SystemExit('daily climate update not found')
+          s=s.replace(old,new,1)
+          old="""  if(S.t%DAY===0){
+              if(R()<.00035)disaster('volcano');else if(R()<.00025)disaster('quake');else if(R()<.00006)disaster('meteor');
+              if(R()<.0004){S.dry=.7;event('A long drought begins.')}
+            }"""
+          new="""  if(S.t%DAY===0){
+              if(!S.nextDisaster)S.nextDisaster=S.t+YEAR*R(18,8);
+              if(S.t>=S.nextDisaster){
+                const kinds=['iceage','drought','heatwave','volcano','quake'];
+                const kind=kinds[Math.floor(R(kinds.length))];
+                if(kind==='iceage'){
+                  S.iceAgeEnd=S.t+YEAR*R(5,2);
+                  event('A gradual ice age begins. Ice expands over time; warmer refuges remain.');
+                }else if(kind==='drought'){
+                  S.dry=Math.max(S.dry,.48);event('A regional drought begins. Moist refuges remain.');
+                }else if(kind==='heatwave'){
+                  S.tempGoal=Math.min(7,S.tempGoal+2.2);event('A prolonged heatwave shifts habitats and water supplies.');
+                }else if(kind==='volcano')disaster('volcano');
+                else disaster('quake');
+                S.nextDisaster=S.t+YEAR*R(18,8);
+              }
+            }"""
+          if old not in s: raise SystemExit('automatic disaster block not found')
+          s=s.replace(old,new,1)
+          old="S={v:1,w:W,h:H,mut:opt.mut||1,seed,rs:seed|0,t:0,gtemp:0,tempGoal:0,dry:0"
+          new="S={v:1,w:W,h:H,mut:opt.mut||1,seed,rs:seed|0,t:0,gtemp:0,tempGoal:0,nextDisaster:0,iceAge:0,iceAgeEnd:0,dry:0"
+          if old not in s: raise SystemExit('simulation state initializer not found')
+          s=s.replace(old,new,1)
+          old="""  cells=geography(seed);
+            S.plants=new Float32Array(N);"""
+          new="""  S.nextDisaster=S.t+YEAR*R(18,8);
+            cells=geography(seed);
+            S.plants=new Float32Array(N);"""
+          if old not in s: raise SystemExit('init geography marker not found')
+          s=s.replace(old,new,1)
+          old="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);return S}"
+          new="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.nextDisaster=S.nextDisaster||S.t+YEAR*R(18,8);S.iceAge=S.iceAge||0;S.iceAgeEnd=S.iceAgeEnd||0;return S}"
+          if old not in s: raise SystemExit('restore function not found')
+          s=s.replace(old,new,1)
+          
+          # Species names are generated locally and deterministically; no paid AI service is needed.
+          marker="function classify(g,parentSp,c){"
+          if marker not in s: raise SystemExit('species classifier not found')
+          if 'function genesisSpeciesName(' not in s:
+              naming="""const GENESIS_NAME_PARTS=['a','be','ci','do','el','fa','gu','ha','io','ju','ka','li','mo','na','or','pe'];
+          function genesisSpeciesName(g,id){
+            const p=GENESIS_NAME_PARTS,genus=g[G.gills]>.68?'Pelagion':g[G.limbs]>=2?'Terravus':g[G.fins]>.42?'Nerivus':'Micrion';
+            const epithet=p[id&15]+p[(id>>4)&15]+p[(id>>8)&15]+p[(id>>12)&15];
+            return genus+' '+epithet;
+          }
+          function genesisSpeciesDesc(g){
+            const habitat=g[G.gills]>.68?'aquatic':g[G.gills]>.3?'amphibious':g[G.limbs]>=2?'terrestrial':'soft-bodied';
+            const diet=g[G.meat]>.62?'predatory':g[G.plant]>.62?'plant-feeding':'omnivorous';
+            return 'A '+habitat+', '+diet+' lineage shaped by its local environment.';
+          }
+          """
+              s=s.replace(marker,naming+marker,1)
+          s=s.replace("name:'',desc:'',x:c?c.x:0,y:c?c.y:0};","name:genesisSpeciesName(g,id),desc:genesisSpeciesDesc(g),x:c?c.x:0,y:c?c.y:0};",1)
+          old="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.nextDisaster=S.nextDisaster||S.t+YEAR*R(18,8);S.iceAge=S.iceAge||0;S.iceAgeEnd=S.iceAgeEnd||0;return S}"
+          new="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.nextDisaster=S.nextDisaster||S.t+YEAR*R(18,8);S.iceAge=S.iceAge||0;S.iceAgeEnd=S.iceAgeEnd||0;for(const [id,sp] of Object.entries(S.species||{})){if(sp&&!sp.name)sp.name=genesisSpeciesName(sp.g,+id);if(sp&&!sp.desc)sp.desc=genesisSpeciesDesc(sp.g)}return S}"
+          if old not in s: raise SystemExit('restore migration patch not found')
+          s=s.replace(old,new,1)
+          
+          # Spawn creates a living member of the selected species inside the real simulation.
+          if 'function spawnSpecies(sp,x,y)' not in s:
+              spawn="""function spawnSpecies(sp,x,y){
+            const species=S.species[sp];
+            if(!species||!species.g||S.list.length>=S.maxPop)return false;
+            const g=Float32Array.from(species.g);
+            const cx=clamp(Math.floor(Number(x)||W/2),0,W-1),cy=clamp(Math.floor(Number(y)||H/2),0,H-1);
+            const preferWater=g[G.gills]>.72&&g[G.fins]>.25&&g[G.limbs]<2.5;
+            const preferLand=g[G.gills]<.18&&g[G.limbs]>=1.5;
+            let best=-1;
+            for(let radius=0;radius<=12&&best<0;radius++){
+              let score=Infinity;
+              for(let oy=-radius;oy<=radius;oy++)for(let ox=-radius;ox<=radius;ox++){
+                if(Math.max(Math.abs(ox),Math.abs(oy))!==radius)continue;
+                const yy=cy+oy;if(yy<0||yy>=H)continue;
+                const xx=wrap(cx+ox),i=yy*W+xx;
+                if(preferWater&&!isWater(i))continue;
+                if(preferLand&&isWater(i))continue;
+                const d=ox*ox+oy*oy;if(d<score){score=d;best=i}
+              }
+            }
+            if(best<0)best=cy*W+cx;
+            const sx=(best%W)+.5,sy=Math.floor(best/W)+.5;
+            make(sx,sy,g,newBrain(),1,Math.max(24,12+g[G.size]*8),0,+sp);
+            S.list.push(S.list[S.list.length-1]&&S.list[S.list.length-1].sp===+sp?S.list[S.list.length-1]:null);
+            S.list=S.list.filter(Boolean);
+            S.over=false;
+            event((species.name||('Species '+sp))+' was introduced to the ecosystem.',sx,sy);
+            return true;
+          }
+          """
+              # make() returns the new organism; replace the intentionally compact insertion with a direct variable.
+              spawn=spawn.replace("  make(sx,sy,g,newBrain(),1,Math.max(24,12+g[G.size]*8),0,+sp);\n  S.list.push(S.list[S.list.length-1]&&S.list[S.list.length-1].sp===+sp?S.list[S.list.length-1]:null);\n  S.list=S.list.filter(Boolean);",
+                                  "  const creature=make(sx,sy,g,newBrain(),1,Math.max(24,12+g[G.size]*8),0,+sp);\n  S.list.push(creature);")
+              insert="const b64=a=>"
+              if insert not in s: raise SystemExit('save encoder insertion point not found')
+              s=s.replace(insert,spawn+insert,1)
+          s=s.replace("const api={encode,decode,get W(){return W}","const api={encode,decode,spawn:spawnSpecies,get W(){return W}",1)
+          p.write_text(s)
+          
+          # Expose the spawn command through the same worker/main-thread host path.
+          p=root/'host.js'
+          s=p.read_text()
+          needle="else if(m.type==='act'){A.intervene(m.k,m.x,m.y);maps();meta()}"
+          replacement=needle+"\n    else if(m.type==='spawn'){const ok=A.spawn(m.sp,m.x,m.y);post({type:'spawned',ok,sp:m.sp});if(ok){maps();meta();snap();save()}}"
+          if needle not in s: raise SystemExit('host action handler not found')
+          s=s.replace(needle,replacement,1)
+          p.write_text(s)
+          
+          # A calmer, more deliberate interface for the actual app, not only the 3D viewer.
+          p=root/'index.html'
+          s=p.read_text()
+          if 'GENESIS_UI_REDESIGN' not in s:
+              style=r"""
+          <style id="GENESIS_UI_REDESIGN">
+          :root{color-scheme:dark}
+          html,body{background:#101712!important;color:#e5ecdf!important;font-family:Inter,system-ui,sans-serif!important}
+          #top{background:rgba(20,30,23,.94)!important;border:1px solid #3b5140!important;border-radius:14px!important;box-shadow:0 8px 26px #0006!important;backdrop-filter:blur(14px);padding:10px 13px!important}
+          #dock{background:rgba(18,27,21,.97)!important;border:1px solid #3c5140!important;border-radius:17px!important;box-shadow:0 12px 35px #0008!important;padding:8px!important;backdrop-filter:blur(16px)}
+          #sheet,#card{background:rgba(19,29,22,.98)!important;border:1px solid #405744!important;border-radius:16px!important;box-shadow:0 16px 45px #0009!important;padding:13px!important;backdrop-filter:blur(16px)}
+          button,select,input{background:#24352a!important;color:#e8efe4!important;border:1px solid #48614b!important;border-radius:10px!important;transition:background .15s,border-color .15s,transform .15s}
+          button:active{transform:scale(.98)}
+          button.on{background:#4a6949!important;border-color:#94ad86!important;color:#fff!important}
+          #tabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px!important;overflow:visible!important}
+          #tabs button{min-width:0!important;padding:9px 2px!important;font-size:11px!important;font-weight:650!important}
+          #speeds button{font-variant-numeric:tabular-nums}
+          .item{background:#1a2920!important;border:1px solid #3a5140!important;border-radius:12px!important;padding:11px!important;line-height:1.45!important}
+          .item small{color:#b6c5b2!important;margin-top:3px}
+          h3{color:#b7c9b2!important;letter-spacing:.08em!important;font-size:11px!important}
+          td{border-color:#34483a!important;padding:6px 7px!important}
+          canvas.chart{background:#17231b!important;border:1px solid #304536}
+          label{color:#d6e0d1!important}
+          @media(max-width:390px){#tabs button{font-size:10px!important;padding:8px 1px!important}#sheet,#card{left:6px!important;right:6px!important}}
+          </style>
+          """
+              s=s.replace('</head>',style+'\n</head>',1)
+          p.write_text(s)
+          
+          # Bump cache so phones fetch the updated app while keeping the saved world in IndexedDB.
+          p=root/'sw.js'
+          s=p.read_text()
+          s=re.sub(r"const C='genesis-[^']+'","const C='genesis-5'",s, count=1)
+          p.write_text(s)
+          
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
