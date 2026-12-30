@@ -1003,6 +1003,82 @@ jobs:
           if 'GENESIS_GLOBAL_COMPACT_UI' not in s:s=s.replace('</head>',css+'\\n</head>',1)
           p.write_text(s)
           PY
+          # GENESIS compact flat UI: remove card outlines, shrink HUD, and animate panels from below.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/genesis/index.html')
+          s=p.read_text()
+          css=r"""
+          <style id="GENESIS_FLAT_SLIDE_UI">
+          :root{--ui-bg:#0f0f11;--ui-card:#151518;--ui-hover:#202024;--ui-text:#e5e5e8;--ui-muted:#92929a}
+          /* Flat surfaces like the supplied Roblox panel: no heavy outlines or glowing frames. */
+          #dock,#top,#card,#sheet,[role=dialog],dialog{border:0!important;outline:0!important;box-shadow:none!important;border-radius:3px!important;background:#0f0f11f5!important;color:var(--ui-text)!important}
+          #dock{width:148px!important;max-width:148px!important;padding:5px!important;gap:4px!important;transform-origin:bottom left!important}
+          #dock #tabs{gap:2px!important}
+          #dock #tabs button{border:0!important;border-radius:2px!important;background:transparent!important;min-height:25px!important;padding:5px 7px!important;font:11px/1.2 ui-monospace,Consolas,monospace!important;color:#d4d4d8!important}
+          #dock #tabs button:hover,#dock #tabs button.active{background:#242428!important;color:#fff!important}
+          #dock #speeds button{border:0!important;border-radius:2px!important;background:#19191d!important;min-height:23px!important;padding:3px 5px!important;font:10px ui-monospace,Consolas,monospace!important}
+          #genesis-fold{border:0!important;border-radius:2px!important;background:#202024!important}
+          #top{padding:3px 6px!important;font:9px/1.2 ui-monospace,Consolas,monospace!important;max-width:190px!important;opacity:.92!important}
+          #top *{font-size:inherit!important;line-height:inherit!important}
+          /* Creature selection card: only name plus Follow/Close actions. */
+          #card{position:fixed!important;z-index:120!important;right:10px!important;left:auto!important;top:auto!important;bottom:10px!important;width:176px!important;max-width:176px!important;max-height:62px!important;min-height:0!important;height:auto!important;overflow:hidden!important;padding:7px 8px!important;margin:0!important;font:10px/1.2 ui-monospace,Consolas,monospace!important;transform:translateY(22px)!important;opacity:0!important;pointer-events:none!important;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .18s ease!important}
+          #card.g-creature-open{transform:translateY(0)!important;opacity:1!important;pointer-events:auto!important}
+          #card h1,#card h2,#card h3,#card strong{font:11px/1.2 ui-monospace,Consolas,monospace!important;margin:0 0 4px!important;color:#f0f0f2!important}
+          #card p,#card small,#card label,#card span{font:9px/1.2 ui-monospace,Consolas,monospace!important;color:#a8a8b0!important}
+          #card button{display:inline-flex!important;align-items:center!important;justify-content:center!important;border:0!important;border-radius:2px!important;background:#242428!important;color:#eee!important;font:10px ui-monospace,Consolas,monospace!important;padding:4px 8px!important;min-height:21px!important;box-shadow:none!important}
+          #card button:hover{background:#34343a!important}
+          /* Other popups and tabs enter subtly from below, not as oversized overlays. */
+          #sheet,[role=dialog],dialog{animation:genesis-rise .22s cubic-bezier(.2,.8,.2,1) both!important}
+          #dock{animation:genesis-rise .2s ease-out both!important}
+          @keyframes genesis-rise{from{transform:translateY(18px);opacity:0}to{opacity:1}}
+          #gcv-panel{border:0!important;outline:0!important;box-shadow:none!important;border-radius:3px!important}
+          #gcv-head{border:0!important}
+          @media(max-width:700px){#dock{width:138px!important;max-width:138px!important}#top{font-size:8px!important;max-width:155px!important}#card{right:6px!important;bottom:7px!important;width:160px!important;max-width:160px!important}}
+          </style>
+          """
+          if 'GENESIS_FLAT_SLIDE_UI' not in s:s=s.replace('</head>',css+'\\n</head>',1)
+          js=r"""
+          <script id="GENESIS_CREATURE_ACTION_CARD">
+          (()=>{
+            const init=()=>{
+              const card=document.getElementById('card');if(!card||card.dataset.genesisActionCard)return;
+              card.dataset.genesisActionCard='1';
+              const clean=()=>{
+                const buttons=[...card.querySelectorAll('button')];
+                let kept=0;
+                for(const b of buttons){
+                  const t=(b.innerText||b.textContent||'').trim().toLowerCase();
+                  const ok=/^(follow|close|following|unfollow)$/.test(t);
+                  b.style.display=ok?'inline-flex':'none';
+                  if(ok)kept++;
+                }
+                for(const el of [...card.children]){
+                  if(el.matches('button'))continue;
+                  const txt=(el.innerText||el.textContent||'').trim();
+                  const hasAction=!!el.querySelector('button');
+                  const isTitle=el.matches('h1,h2,h3,strong,[data-title]');
+                  if(!hasAction&&!isTitle&&txt)el.style.display='none';
+                }
+                card.classList.toggle('g-creature-open',card.querySelectorAll('button:not([style*="display: none"])').length>0);
+              };
+              new MutationObserver(clean).observe(card,{childList:true,subtree:true,characterData:true});
+              clean();
+              document.addEventListener('pointerdown',e=>{
+                if(card.classList.contains('g-creature-open')&&!card.contains(e.target)){
+                  const hit=e.target&&e.target.closest&&e.target.closest('canvas');
+                  if(hit)card.classList.remove('g-creature-open');
+                }
+              },true);
+            };
+            const watch=()=>{init();if(!document.getElementById('card'))setTimeout(watch,250)};
+            if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch,{once:true});else watch();
+          })();
+          </script>
+          """
+          if 'GENESIS_CREATURE_ACTION_CARD' not in s:s=s.replace('</body>',js+'\\n</body>',1)
+          p.write_text(s)
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
