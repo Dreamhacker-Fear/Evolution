@@ -244,6 +244,50 @@ jobs:
           s=s.replace('const up=dir(u.x,u.y,V),fwd=','if(m.userData.mixer)m.userData.mixer.update(1/60);\n      const up=dir(u.x,u.y,V),fwd=')
           p.write_text(s)
           PY
+          # Load the simulation core as ordinary scripts before the viewer. This makes the
+          # main-thread fallback independent of dynamically injected script requests.
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          build=os.environ.get('GITHUB_SHA','dev')
+          p=Path('_site/genesis/index.html')
+          s=p.read_text()
+          s=s.replace('<script src="view.js"></script>', '<script src="sim.js?build='+build+'"></script>\\n<script src="host.js?build='+build+'"></script>\\n<script src="view.js?build='+build+'"></script>')
+          p.write_text(s)
+          p=Path('_site/genesis/view.js')
+          s=p.read_text()
+          start=s.index('function startEngine(){')
+          end=s.index('\\nasync function boot()',start)
+          replacement="""function startEngine(){
+            const fallback=()=>{
+              if(started)return;
+              started=true;
+              if(typeof Genesis==='undefined'||typeof createHost!=='function'){
+                $('top').textContent='Simulation files did not load. Check your connection and reopen GENESIS.';
+                return;
+              }
+              try{const h=createHost(m=>receive(m));send=m=>h(m);boot()}
+              catch(e){$('top').textContent='Simulation startup failed: '+(e&&e.message||e)}
+            };
+            try{
+              const build=document.querySelector('meta[name="genesis-build"]')?.content||'current';
+              const w=new Worker('worker.js?build='+encodeURIComponent(build));
+              w.onmessage=e=>{
+                if(e.data.type==='ready'){
+                  if(started)return;
+                  started=true;send=m=>w.postMessage(m);boot();
+                }else receive(e.data);
+              };
+              w.onerror=()=>fallback();
+              setTimeout(()=>{if(!started)fallback()},4000);
+            }catch(e){fallback()}
+          }"""
+          s=s.slice(0,start)+replacement+s.slice(end)
+          p.write_text(s)
+          p=Path('_site/genesis/worker.js')
+          s=p.read_text().replace("importScripts('sim.js','host.js');","const build=new URL(self.location.href).searchParams.get('build');\\nimportScripts('sim.js?build='+encodeURIComponent(build||'current'),'host.js?build='+encodeURIComponent(build||'current'));")
+          p.write_text(s)
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
