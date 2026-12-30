@@ -964,6 +964,45 @@ jobs:
           """
           p.write_text(s)
           PY
+          # Apply one consistent compact charcoal/Code UI system to every game panel and control.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/genesis/index.html')
+          s=p.read_text()
+          css=r"""
+          <style id="GENESIS_GLOBAL_COMPACT_UI">
+          :root{color-scheme:dark;--ui-bg:#0f0f11;--ui-panel:#151518;--ui-raised:#1b1b20;--ui-border:#37373d;--ui-border-soft:#29292f;--ui-text:#e5e5e8;--ui-muted:#96969f;--ui-accent:#aeb5bd;--ui-hover:#25252b;--ui-radius:5px}
+          html,body{color:var(--ui-text)!important;font-family:ui-monospace,SFMono-Regular,Consolas,monospace!important}
+          #top,#dock,#card,#sheet,[id*="panel"],[id*="Panel"],[class*="panel"],[class*="Panel"],[role="dialog"],[role="menu"],dialog{color:var(--ui-text)!important;background:var(--ui-bg)!important;border:1px solid var(--ui-border)!important;border-radius:var(--ui-radius)!important;box-shadow:0 5px 18px #0008!important;font-family:ui-monospace,SFMono-Regular,Consolas,monospace!important}
+          #top{background:#111114eF!important;border-color:var(--ui-border)!important;padding:6px 9px!important;font-size:11px!important;line-height:1.35!important}
+          #dock{background:#0f0f11f2!important;border-color:#39393f!important}
+          #dock #tabs button,#dock #speeds button,#card button,#sheet button,[id*="panel"] button,[id*="Panel"] button,[class*="panel"] button,[class*="Panel"] button,button{font-family:ui-monospace,SFMono-Regular,Consolas,monospace!important;color:#dedee2!important;background:#19191d!important;border:1px solid #3a3a41!important;border-radius:4px!important;box-shadow:none!important;font-weight:500!important;letter-spacing:0!important;text-shadow:none!important}
+          button:hover,#dock #tabs button:hover,#dock #speeds button:hover{background:#25252b!important;border-color:#66666e!important;color:#fff!important}
+          button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:1px solid #aeb5bd!important;outline-offset:1px!important}
+          button:active{background:#303037!important}
+          input,select,textarea{font:11px ui-monospace,SFMono-Regular,Consolas,monospace!important;color:var(--ui-text)!important;background:#101014!important;border:1px solid #414149!important;border-radius:4px!important;box-shadow:none!important;min-height:25px!important;padding:4px 6px!important}
+          input[type=range]{accent-color:#aeb5bd!important;padding:0!important;min-height:16px!important}
+          input[type=checkbox],input[type=radio]{accent-color:#aeb5bd!important}
+          h1,h2,h3,h4,h5,h6{font-family:ui-monospace,SFMono-Regular,Consolas,monospace!important;color:#f0f0f2!important;letter-spacing:0!important;font-weight:600!important}
+          p,label,small,span,li,output{font-family:ui-monospace,SFMono-Regular,Consolas,monospace!important}
+          #card,#sheet{background:#111114!important;border:1px solid #3b3b42!important;border-radius:5px!important;color:#e5e5e8!important}
+          #card h1,#card h2,#card h3,#sheet h1,#sheet h2,#sheet h3{font-size:12px!important;margin:3px 0 5px!important}
+          #card p,#card label,#card small,#sheet p,#sheet label,#sheet small{font-size:10px!important;line-height:1.35!important;color:#b9b9c0!important}
+          #tabs button[aria-selected=true],#tabs button.active,[aria-current=page]{background:#29292f!important;border-color:#85858e!important;color:#fff!important}
+          hr{border:0!important;border-top:1px solid #33333a!important}
+          table{border-collapse:collapse!important;color:var(--ui-text)!important;font:10px ui-monospace,monospace!important}
+          th,td{border-color:#35353c!important;padding:4px 6px!important}
+          ::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:#101014}::-webkit-scrollbar-thumb{background:#414149;border-radius:5px}
+          #gcv-panel{background:#0f0f11!important;border:1px solid #37373d!important;border-radius:5px!important;color:#e5e5e8!important}
+          #gcv-head,#gcv-controls{background:#151518!important;border-color:#37373d!important}
+          #gcv-panel button{background:#19191d!important;border:1px solid #3a3a41!important;border-radius:4px!important;color:#dedee2!important}
+          #gcv-hint{background:#111114eF!important;border:1px solid #37373d!important;color:#bdbdc4!important}
+          @media(max-width:700px){#top{font-size:10px!important;max-width:calc(100vw - 72px)!important}#card,#sheet{font-size:10px!important}}
+          </style>
+          """
+          if 'GENESIS_GLOBAL_COMPACT_UI' not in s:s=s.replace('</head>',css+'\\n</head>',1)
+          p.write_text(s)
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
