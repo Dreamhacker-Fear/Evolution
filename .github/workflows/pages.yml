@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -221,3 +221,9 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Publish GENESIS GitHub release
+        if: github.run_number == 14
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1.13 --target "$GITHUB_SHA" --title "GENESIS v0.1.13" --notes "Persistent planet-wide ice age: gradual global ice-sheet expansion, a long stable glaciation period, gradual retreat, and save/load persistence. The Pages deployment is included."
