@@ -601,28 +601,7 @@ jobs:
           s=s.replace(needle,replacement,1)
           p.write_text(s)
           
-          # Tune the existing saved disaster cycle and migrate old saves safely.
-                    # Tune the existing persisted disaster scheduler rather than adding a second one.
-          p=root/'sim.js'
-          s=p.read_text()
-          old="-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8-shade-42*(S.iceAge||0);"
-          new="-(water?0:(e-SEA)*55)+S.gtemp+(water?2:0)-S.ash*8-shade-6*(S.iceAge||0);"
-          if old not in s: raise SystemExit('existing ice-age temperature term not found')
-          s=s.replace(old,new,1)
-          old="if(S.iceAgeEnd&&S.t>S.iceAgeEnd)S.iceAge=Math.max(0,(S.iceAge||0)-1/600);else if(S.iceAgeEnd)S.iceAge=Math.min(1,(S.iceAge||0)+1/240);"
-          new="if(S.iceAgeEnd&&S.t<S.iceAgeEnd)S.iceAge=Math.min(1,(S.iceAge||0)+.02);else if(S.iceAge>0)S.iceAge=Math.max(0,S.iceAge-.012);"
-          if old not in s: raise SystemExit('existing ice-age progression not found')
-          s=s.replace(old,new,1)
-          old="S.iceAge=Math.max(S.iceAge||0,.05);S.iceAgeEnd=S.t+YEAR*100;event('A global ice age begins and gradually expands across the planet.')"
-          new="S.iceAgeEnd=S.t+YEAR*R(5,2);event('A gradual ice age begins. Ice expands over time; warmer refuges remain.')"
-          if old not in s: raise SystemExit('existing automatic ice-age event not found')
-          s=s.replace(old,new,1)
-          old="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.trees=S.trees||new Float32Array(N);S.shrubs=S.shrubs||new Float32Array(N);return S}"
-          new="function restore(d){const e=d.elevNow;S={...d};delete S.elevNow;setSize(S.w,S.h);cells=geography(S.seed);cells.elev.set(e);S.trees=S.trees||new Float32Array(N);S.shrubs=S.shrubs||new Float32Array(N);S.nextDisaster=S.nextDisaster||S.t+YEAR*R(18,8);S.iceAge=S.iceAge||0;S.iceAgeEnd=S.iceAgeEnd||0;for(const [id,sp] of Object.entries(S.species||{})){if(sp&&!sp.name)sp.name=genesisSpeciesName(sp.g,+id);if(sp&&!sp.desc)sp.desc=genesisSpeciesDesc(sp.g)}return S}"
-          if old not in s: raise SystemExit('existing restore function not found for save migration')
-          s=s.replace(old,new,1)
-          p.write_text(s)
-          
+          # Automatic disasters are already scheduled in the core patch above; keep that single scheduler.
           # Species names are generated locally and deterministically; no paid AI service is needed.
           marker="function classify(g,parentSp,c){"
           if marker not in s: raise SystemExit('species classifier not found')
