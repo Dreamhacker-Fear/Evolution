@@ -318,8 +318,8 @@ jobs:
           from pathlib import Path
           import re
           root=Path('_site/genesis')
-          pattern=re.compile(r'https://cdnjs\\.cloudflareapis\\.com/|NEVER_MATCH')
-          loader=re.compile(r'https://cdnjs\\.cloudflare\\.com/ajax/libs/three\\.js\\s*/\\s*r128/examples/js/(loaders/GLTFLoader|utils/SkeletonUtils)\\.js')
+          pattern=re.compile(r'https://cdnjs\.cloudflareapis\.com/|NEVER_MATCH')
+          loader=re.compile(r'https://cdnjs\.cloudflare\.com/ajax/libs/three\.js\s*/\s*r128/examples/js/(loaders/GLTFLoader|utils/SkeletonUtils)\.js')
           for p in root.rglob('*'):
               if p.is_file() and p.suffix.lower() in ('.html','.js'):
                   s=p.read_text(errors='ignore')
@@ -327,7 +327,7 @@ jobs:
                   p.write_text(s)
           PY
           # Never publish a page that still references the broken cdnjs example paths.
-          if grep -R -n -E 'cdnjs\\.cloudflare\\.com/ajax/libs/three\\.js[[:space:]]*/[[:space:]]*r128/examples/js/(loaders/GLTFLoader|utils/SkeletonUtils)' _site/genesis; then
+          if grep -R -n -E 'cdnjs\.cloudflare\.com/ajax/libs/three\.js[[:space:]]*/[[:space:]]*r128/examples/js/(loaders/GLTFLoader|utils/SkeletonUtils)' _site/genesis; then
             echo "Legacy Three.js helper URL remains in source app"; exit 1
           fi
           mv _site/genesis/* _site/
