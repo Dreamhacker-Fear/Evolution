@@ -103,6 +103,13 @@ jobs:
           s=s.replace("cells=geography(seed);", "S.nextDisaster=S.t+YEAR*R(18,8);\n  cells=geography(seed);",1)
           s=s.replace("else if(k==='iceage'){S.iceAge=Math.max(S.iceAge||0,.05);S.iceAgeEnd=S.t+YEAR*100;event('A global ice age begins and gradually expands across the planet.')}", "else if(k==='iceage'){S.tempGoal=Math.max(-8,S.tempGoal-5);event('A gradual ice age begins. Warmer refuges remain.')}")
           p.write_text(s)
+          # Balance climate disasters: ice ages must pressure ecosystems without
+          # driving the entire planet beyond the survivable temperature range.
+          p=Path('_site/genesis/sim.js'); s=p.read_text()
+          s=s.replace('-42*(S.iceAge||0)','-14*(S.iceAge||0)')
+          s=s.replace('S.tempGoal=Math.max(-8,S.tempGoal-5)','S.tempGoal=Math.max(-3,S.tempGoal-2)')
+          s=s.replace('S.dry=Math.max(S.dry,.42)','S.dry=Math.max(S.dry,.24)')
+          p.write_text(s)
           # Increase creature mesh resolution and improve anatomical proportions.
           p=Path('_site/genesis/view.js'); s=p.read_text()
           s=s.replace("new T.SphereGeometry(1,10,8),cone=new T.ConeGeometry(1,1,6),rod=new T.CylinderGeometry(1,.6,1,5),dome=new T.SphereGeometry(1,10,6", "new T.SphereGeometry(1,28,20),cone=new T.ConeGeometry(1,1,12),rod=new T.CylinderGeometry(1,.6,1,12),dome=new T.SphereGeometry(1,24,16")
