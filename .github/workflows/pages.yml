@@ -75,7 +75,7 @@ jobs:
           p=Path('_site/genesis/sw.js'); p.write_text(p.read_text().replace('genesis-1','genesis-2'))
           p=Path('_site/genesis/index.html'); p.write_text(p.read_text().replace('<title>GENESIS</title>','<title>GENESIS</title>\n<meta name="description" content="Watch a living planet evolve from its first cell. Explore species, ecosystems, forests and the evolutionary tree.">\n<meta name="theme-color" content="#04060d">'))
           # Add gradual, survivable automatic disasters and adaptive selection.
-          p=Path('_site/sim.js'); s=p.read_text()
+          p=Path('_site/genesis/sim.js'); s=p.read_text()
           s=s.replace("function mutate(g,b){", "function mutate(g,b,localTemp){")
           s=s.replace("  return[ng,nb,muts];", """  if(Number.isFinite(localTemp)&&Math.abs(localTemp-ng[G.temp])>ng[G.tol]*.45){
             if(rngNext()<.22)ng[G.temp]=clamp(ng[G.temp]+Math.sign(localTemp-ng[G.temp])*R(.8,.15),-20,45);
@@ -99,7 +99,7 @@ jobs:
           s=s.replace("else if(k==='iceage'){S.tempGoal-=13;event('You trigger an ice age.')}", "else if(k==='iceage'){S.tempGoal=Math.max(-8,S.tempGoal-5);event('A gradual ice age begins. Warmer refuges remain.')}")
           p.write_text(s)
           # Increase creature mesh resolution and improve anatomical proportions.
-          p=Path('_site/view.js'); s=p.read_text()
+          p=Path('_site/genesis/view.js'); s=p.read_text()
           s=s.replace("new T.SphereGeometry(1,10,8),cone=new T.ConeGeometry(1,1,6),rod=new T.CylinderGeometry(1,.6,1,5),dome=new T.SphereGeometry(1,10,6", "new T.SphereGeometry(1,28,20),cone=new T.ConeGeometry(1,1,12),rod=new T.CylinderGeometry(1,.6,1,12),dome=new T.SphereGeometry(1,24,16")
           s=s.replace("long=1.15,land=g.gills<.55;", "long=1.28,land=g.gills<.55;")
           s=s.replace("const r=.5*(1-s*.07),z=-s*.6*long;", "const taper=1-s/Math.max(1,n)*.34,shoulder=s===0?1.12:1, r=.46*taper*shoulder,z=-s*.58*long;")
