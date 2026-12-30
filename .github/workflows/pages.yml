@@ -156,7 +156,7 @@ jobs:
           p.write_text(s)
           p=Path('_site/genesis/sw.js')
           p.write_text("""const C='genesis-__BUILD__';
-          const FILES=['./','index.html','sim.js','host.js','worker.js','view.js','manifest.json','icon.svg','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
+          const FILES=['./','index.html','sim.js','host.js','worker.js','view.js','manifest.json','icon.svg','GLTFLoader.js','SkeletonUtils.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
           self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
           self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('genesis-')&&k!==C)await caches.delete(k);await self.clients.claim()})()));
           self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith((async()=>{try{const r=await fetch(e.request);if(r.ok&&(new URL(e.request.url).origin===location.origin)){const c=await caches.open(C);c.put(e.request,r.clone())}return r}catch(err){return (await caches.match(e.request))||Response.error()}})())});
@@ -170,10 +170,16 @@ jobs:
           curl -fsSL https://gobkit.com/freebies/animal008/Chinchilla.glb -o _site/genesis/models/Chinchilla.glb
           curl -fsSL https://gobkit.com/freebies/animal008/Sawfish.glb -o _site/genesis/models/Sawfish.glb
           curl -fsSL https://gobkit.com/freebies/animal008/Parrotfish.glb -o _site/genesis/models/Parrotfish.glb
+          # Bundle the matching Three.js r128 example helpers locally. cdnjs does not
+          # publish these example files at the URLs previously used by the page.
+          curl -fsSL https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js -o _site/genesis/GLTFLoader.js
+          curl -fsSL https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js -o _site/genesis/SkeletonUtils.js
+          node --check _site/genesis/GLTFLoader.js
+          node --check _site/genesis/SkeletonUtils.js
           python - <<'PY'
           from pathlib import Path
           p=Path('_site/genesis/index.html')
-          s=p.read_text().replace('<script src="view.js"></script>', '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/loaders/GLTFLoader.js"></script>\n<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/utils/SkeletonUtils.js"></script>\n<script src="view.js"></script>')
+          s=p.read_text().replace('<script src="view.js"></script>', '<script src="GLTFLoader.js"></script>\n<script src="SkeletonUtils.js"></script>\n<script src="view.js"></script>')
           p.write_text(s)
           # Capture browser-only failures that Node syntax checks cannot detect.
           p=Path('_site/genesis/index.html')
