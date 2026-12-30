@@ -95,7 +95,7 @@ jobs:
               S.nextDisaster=S.t+YEAR*R(18,8);
             }""")
           s=s.replace("t:0,gtemp:0", "t:0,nextDisaster:0,gtemp:0")
-          s=s.replace("cells=geography(seed);", "S.nextDisaster=S.t+YEAR*R(18,8);\\n  cells=geography(seed);",1)
+          s=s.replace("cells=geography(seed);", "S.nextDisaster=S.t+YEAR*R(18,8);\n  cells=geography(seed);",1)
           s=s.replace("else if(k==='iceage'){S.tempGoal-=13;event('You trigger an ice age.')}", "else if(k==='iceage'){S.tempGoal=Math.max(-8,S.tempGoal-5);event('A gradual ice age begins. Warmer refuges remain.')}")
           p.write_text(s)
           # Increase creature mesh resolution and improve anatomical proportions.
