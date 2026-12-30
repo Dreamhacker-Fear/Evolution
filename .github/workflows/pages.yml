@@ -863,6 +863,57 @@ jobs:
           s=s.replace('max-height:92px;','max-height:72px;')
           p.write_text(s)
           PY
+          # Foldable left rail: folded shows only vertical speed controls; expanded shows vertical tabs.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/genesis/index.html')
+          s=p.read_text()
+          css=r"""
+          <style id="GENESIS_FOLDABLE_RAIL">
+          #dock{box-sizing:border-box!important;left:7px!important;top:50%!important;bottom:auto!important;right:auto!important;transform:translateY(-50%)!important;width:174px!important;max-width:174px!important;max-height:88dvh!important;overflow:visible!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;padding:7px!important;transition:width .18s ease!important}
+          #dock #tabs{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:5px!important;width:100%!important;overflow-y:auto!important;overflow-x:hidden!important;max-height:65dvh!important}
+          #dock #tabs button{flex:0 0 auto!important;width:100%!important;min-width:0!important;max-width:none!important;text-align:left!important;padding:9px 10px!important;font-size:12px!important}
+          #dock #speeds{display:flex!important;flex-direction:column!important;gap:4px!important;width:100%!important}
+          #dock #speeds button{width:100%!important;min-height:28px!important;padding:5px 8px!important;text-align:center!important}
+          #genesis-fold{display:flex!important;align-items:center!important;justify-content:center!important;align-self:flex-end!important;width:28px!important;height:27px!important;min-height:27px!important;padding:0!important;font-size:18px!important;line-height:1!important;border-radius:8px!important}
+          #dock.g-folded{width:58px!important;max-width:58px!important;padding:5px!important}
+          #dock.g-folded #tabs,#dock.g-folded>*:not(#genesis-fold):not(#speeds){display:none!important}
+          #dock.g-folded #speeds{display:flex!important;flex-direction:column!important;gap:4px!important}
+          #dock.g-folded #speeds button{font-size:10px!important;padding:5px 2px!important;min-height:25px!important}
+          #dock.g-folded #genesis-fold{align-self:center!important}
+          @media(max-width:700px){#dock{left:5px!important;top:50%!important;width:164px!important;max-width:164px!important;max-height:90dvh!important}#dock.g-folded{width:54px!important;max-width:54px!important}#dock #tabs{max-height:68dvh!important}}
+          @media(max-height:430px){#dock{top:5px!important;bottom:5px!important;transform:none!important;max-height:none!important}#dock #tabs{max-height:48dvh!important}}
+          </style>
+          """
+          if 'GENESIS_FOLDABLE_RAIL' not in s:s=s.replace('</head>',css+'\\n</head>',1)
+          js=r"""
+          <script id="GENESIS_FOLDABLE_RAIL_BEHAVIOR">
+          (()=>{
+            const init=()=>{
+              const dock=document.getElementById('dock');if(!dock||dock.dataset.foldReady)return;dock.dataset.foldReady='1';
+              const toggle=document.createElement('button');toggle.id='genesis-fold';toggle.type='button';toggle.textContent='‹';toggle.setAttribute('aria-label','Expand controls');
+              toggle.addEventListener('click',e=>{e.stopPropagation();const folded=dock.classList.toggle('g-folded');toggle.textContent=folded?'›':'‹';toggle.setAttribute('aria-label',folded?'Expand controls':'Fold controls')});
+              dock.insertBefore(toggle,dock.firstChild);dock.classList.add('g-folded');
+              document.addEventListener('pointerdown',e=>{
+                if(!dock.classList.contains('g-folded')&&!dock.contains(e.target)&&!e.target.closest('#gcv-panel')){
+                  dock.classList.add('g-folded');toggle.textContent='›';toggle.setAttribute('aria-label','Expand controls');
+                }
+              },true);
+            };
+            if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+          })();
+          </script>
+          """
+          if 'GENESIS_FOLDABLE_RAIL_BEHAVIOR' not in s:s=s.replace('</body>',js+'\\n</body>',1)
+          p.write_text(s)
+          p=Path('_site/genesis/view.js')
+          s=p.read_text()
+          # Keep the selected creature compact and centered in its own inspection window.
+          s=s.replace('left:auto;right:12px;top:12px;transform:none;width:min(210px,30vw);height:min(210px,62vh);','left:50%;right:auto;top:50%;transform:translate(-50%,-50%);width:min(190px,24vw);height:min(190px,42vh);')
+          s=s.replace('left:auto;right:8px;top:auto;bottom:8px;transform:none;width:min(190px,29vw);height:min(190px,62vh)','left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(176px,27vw);height:min(176px,42vh)')
+          s=s.replace('min-height:130px;','min-height:105px;')
+          p.write_text(s)
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
