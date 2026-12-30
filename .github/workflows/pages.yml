@@ -157,6 +157,51 @@ jobs:
           self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith((async()=>{try{const r=await fetch(e.request);if(r.ok&&(new URL(e.request.url).origin===location.origin)){const c=await caches.open(C);c.put(e.request,r.clone())}return r}catch(err){return (await caches.match(e.request))||Response.error()}})())});
           """.replace('__BUILD__',build))
           PY
+          mkdir -p _site/genesis/models
+          curl -fsSL https://gobkit.com/freebies/animal008/Tiger.glb -o _site/genesis/models/Tiger.glb
+          curl -fsSL https://gobkit.com/freebies/animal008/Beaver.glb -o _site/genesis/models/Beaver.glb
+          curl -fsSL https://gobkit.com/freebies/animal008/Manatee.glb -o _site/genesis/models/Manatee.glb
+          curl -fsSL https://gobkit.com/freebies/animal008/Hoopoe.glb -o _site/genesis/models/Hoopoe.glb
+          curl -fsSL https://gobkit.com/freebies/animal008/Chinchilla.glb -o _site/genesis/models/Chinchilla.glb
+          curl -fsSL https://gobkit.com/freebies/animal008/Sawfish.glb -o _site/genesis/models/Sawfish.glb
+          curl -fsSL https://gobkit.com/freebies/animal008/Parrotfish.glb -o _site/genesis/models/Parrotfish.glb
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/genesis/index.html')
+          s=p.read_text().replace('<script src="view.js"></script>', '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/loaders/GLTFLoader.js"></script>\n<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/utils/SkeletonUtils.js"></script>\n<script src="view.js"></script>')
+          p.write_text(s)
+          p=Path('_site/genesis/view.js'); s=p.read_text()
+          helper=r"""
+          const animalLoader=T.GLTFLoader?new T.GLTFLoader():null,animalCache=new Map();
+          function animalFor(g){
+            if(g.gills>.62)return g.fins>.55?'Parrotfish':'Manatee';
+            if(g.fins>.72)return 'Sawfish';
+            if(g.wings>.55)return 'Hoopoe';
+            if(g.fur>.58&&g.size<1.8)return 'Chinchilla';
+            if(g.meat>.58)return 'Tiger';
+            return 'Beaver';
+          }
+          function attachAnimal(root,g){
+            if(!animalLoader)return;
+            const name=animalFor(g),url='models/'+name+'.glb';
+            const apply=gltf=>{
+              const clone=T.SkeletonUtils&&T.SkeletonUtils.clone?T.SkeletonUtils.clone(gltf.scene):gltf.scene.clone(true);
+              const box=new T.Box3().setFromObject(clone),size=box.getSize(new T.Vector3()),scale=1.65/(Math.max(size.x,size.y,size.z)||1);
+              clone.scale.setScalar(scale);clone.position.y=-box.min.y*scale;root.clear();root.add(clone);
+              if(gltf.animations&&gltf.animations.length){
+                const mixer=new T.AnimationMixer(clone),clip=gltf.animations.find(a=>/walk/i.test(a.name))||gltf.animations.find(a=>/idle/i.test(a.name))||gltf.animations[0];
+                if(clip)mixer.clipAction(clip).play();root.userData.mixer=mixer;
+              }
+            };
+            const cached=animalCache.get(url);if(cached){apply(cached);return}
+            animalLoader.load(url,gltf=>{animalCache.set(url,gltf);apply(gltf)},undefined,()=>{});
+          }
+          """
+          if 'function attachAnimal(root,g)' not in s:s=s.replace('function model(g){',helper+'\nfunction model(g){',1)
+          s=s.replace('root.userData={moving,legs,land};return root;','attachAnimal(root,g);root.userData={...root.userData,moving,legs,land};return root;')
+          s=s.replace('const up=dir(u.x,u.y,V),fwd=','if(m.userData.mixer)m.userData.mixer.update(1/60);\n      const up=dir(u.x,u.y,V),fwd=')
+          p.write_text(s)
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
       - uses: actions/upload-pages-artifact@v3
