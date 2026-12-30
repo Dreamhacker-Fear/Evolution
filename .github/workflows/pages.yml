@@ -150,12 +150,12 @@ jobs:
           """
           p.write_text(s)
           p=Path('_site/genesis/sw.js')
-          p.write_text("""const C='genesis-'+(document.currentScript?.dataset?.build||'latest');
+          p.write_text("""const C='genesis-__BUILD__';
           const FILES=['./','index.html','sim.js','host.js','worker.js','view.js','manifest.json','icon.svg','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
           self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
           self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('genesis-')&&k!==C)await caches.delete(k);await self.clients.claim()})()));
           self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith((async()=>{try{const r=await fetch(e.request);if(r.ok&&(new URL(e.request.url).origin===location.origin)){const c=await caches.open(C);c.put(e.request,r.clone())}return r}catch(err){return (await caches.match(e.request))||Response.error()}})())});
-          """.replace("'latest'","'"+build+"'"))
+          """.replace('__BUILD__',build))
           PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
