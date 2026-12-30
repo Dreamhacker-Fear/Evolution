@@ -841,6 +841,28 @@ jobs:
           """
           p.write_text(s)
           PY
+          # Final compact phone layout: tabs are a horizontal strip, not a vertical grid.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/genesis/index.html')
+          s=p.read_text()
+          css=r"""
+          <style id="GENESIS_COMPACT_HORIZONTAL_TABS">
+          #dock{width:clamp(154px,23vw,190px)!important;max-width:190px!important;padding:6px!important;gap:6px!important}
+          #tabs{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:3px!important;width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin!important;padding-bottom:3px!important}
+          #tabs button{flex:0 0 42px!important;min-width:42px!important;max-width:54px!important;padding:7px 3px!important;white-space:nowrap!important;font-size:10px!important;line-height:1.15!important}
+          @media(max-width:700px){#dock{width:clamp(150px,24vw,180px)!important;max-width:180px!important}#tabs{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important}#tabs button{flex:0 0 40px!important;min-width:40px!important}}
+          </style>
+          """
+          if 'GENESIS_COMPACT_HORIZONTAL_TABS' not in s:s=s.replace('</head>',css+'\\n</head>',1)
+          p.write_text(s)
+          p=Path('_site/genesis/view.js')
+          s=p.read_text()
+          s=s.replace('width:min(300px,34vw);height:min(300px,48vh);','width:min(210px,30vw);height:min(210px,62vh);')
+          s=s.replace('width:min(250px,42vw);height:min(245px,48vh)','width:min(190px,29vw);height:min(190px,62vh)')
+          s=s.replace('max-height:92px;','max-height:72px;')
+          p.write_text(s)
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
