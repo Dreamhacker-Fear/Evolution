@@ -1079,6 +1079,88 @@ jobs:
           if 'GENESIS_CREATURE_ACTION_CARD' not in s:s=s.replace('</body>',js+'\\n</body>',1)
           p.write_text(s)
           PY
+          # Replace the previous oversized popup styling/behaviour with the compact interaction layout.
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('_site/genesis/index.html'); s=p.read_text()
+          # Remove the earlier observer that opened the creature card merely because buttons existed.
+          s=re.sub(r'<script id="GENESIS_CREATURE_ACTION_CARD">.*?</script>', '', s, flags=re.S)
+          css=r"""
+          <style id="GENESIS_UI_REBUILD_2026_12_30">
+          /* Narrow, flat vertical navigation rail; no card borders or oversized surfaces. */
+          #dock{position:fixed!important;left:8px!important;top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;width:126px!important;max-width:126px!important;max-height:82vh!important;overflow-y:auto!important;padding:5px 4px!important;gap:3px!important;background:rgba(15,15,17,.94)!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:2px!important}
+          #dock #tabs{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:1px!important;width:100%!important}
+          #dock #tabs button{display:flex!important;width:100%!important;min-height:27px!important;justify-content:flex-start!important;text-align:left!important;padding:5px 7px!important;background:transparent!important;border:0!important;border-radius:2px!important;box-shadow:none!important;font:11px/1.15 ui-monospace,Consolas,monospace!important;white-space:nowrap!important;color:#c9c9ce!important}
+          #dock #tabs button:hover,#dock #tabs button.active,#dock #tabs button[aria-selected=true]{background:#252529!important;color:#fff!important}
+          #dock #speeds{display:flex!important;gap:2px!important;flex-wrap:wrap!important}
+          #dock #speeds button{min-height:22px!important;padding:3px 5px!important;border:0!important;border-radius:2px!important;background:#202024!important;font:9px ui-monospace,Consolas,monospace!important}
+          #genesis-fold{border:0!important;box-shadow:none!important;border-radius:2px!important;background:#202024!important}
+          #top{font:8px/1.15 ui-monospace,Consolas,monospace!important;padding:3px 5px!important;max-width:148px!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:2px!important}
+          #top *{font-size:inherit!important;line-height:inherit!important}
+          /* Hidden until a world creature is actually selected; slides up from the bottom. */
+          #card{position:fixed!important;z-index:500!important;left:50%!important;right:auto!important;top:auto!important;bottom:7px!important;transform:translate(-50%,34px)!important;width:132px!important;max-width:132px!important;height:34px!important;min-height:34px!important;max-height:34px!important;overflow:hidden!important;padding:3px!important;margin:0!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;background:#111114!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:2px!important;opacity:0!important;pointer-events:none!important;transition:transform .22s ease-out,opacity .18s ease-out!important}
+          #card.g-creature-open{transform:translate(-50%,0)!important;opacity:1!important;pointer-events:auto!important}
+          #card *{font-size:0!important;line-height:0!important;color:transparent!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+          #card button{display:inline-flex!important;flex:1 1 0!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:25px!important;height:25px!important;padding:3px 6px!important;background:#242428!important;border:0!important;border-radius:2px!important;color:#eee!important;font:10px/1 ui-monospace,Consolas,monospace!important;white-space:nowrap!important}
+          #card button[hidden],#card button[style*="display: none"]{display:none!important}
+          #sheet,[role=dialog],dialog{border:0!important;outline:0!important;box-shadow:none!important;border-radius:2px!important;animation:genesis-rise-small .2s ease-out both!important}
+          @keyframes genesis-rise-small{from{transform:translateY(16px);opacity:0}to{opacity:1}}
+          /* Follow opens a compact character inspect window, not a full-screen viewer. */
+          #gcv-open{display:none!important}
+          #gcv-panel{inset:auto!important;right:8px!important;top:8px!important;left:auto!important;bottom:auto!important;width:156px!important;height:116px!important;max-width:156px!important;max-height:116px!important;display:none;grid-template-rows:20px minmax(0,1fr)!important;background:#101012!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:2px!important;overflow:hidden!important}
+          #gcv-head{height:20px!important;min-height:20px!important;padding:2px 4px!important;gap:3px!important;background:#151518!important;border:0!important}
+          #gcv-head strong{font:10px ui-monospace,Consolas,monospace!important}
+          #gcv-head #gcv-count,#gcv-side,#gcv-controls,#gcv-hint{display:none!important}
+          #gcv-body{display:block!important;min-height:0!important;height:96px!important}
+          #gcv-stage{width:100%!important;height:96px!important;min-height:0!important;background:#101012!important}
+          #gcv-panel canvas{display:block!important;width:100%!important;height:100%!important}
+          @media(max-width:700px){#dock{left:5px!important;width:112px!important;max-width:112px!important;max-height:76vh!important}#dock #tabs button{font-size:10px!important;min-height:25px!important;padding:4px 5px!important}#top{font-size:7px!important;max-width:120px!important}#gcv-panel{right:5px!important;top:5px!important;width:140px!important;height:104px!important}#gcv-body,#gcv-stage{height:84px!important}}
+          @media(max-height:430px){#dock{top:5px!important;bottom:5px!important;transform:none!important;max-height:none!important}#dock #tabs{max-height:58vh!important;overflow:auto!important}}
+          </style>
+          <script id="GENESIS_CREATURE_ACTION_CARD_V2">
+          (()=>{
+            const start=()=>{
+              const card=document.getElementById('card');if(!card||card.dataset.actionCardV2)return;
+              card.dataset.actionCardV2='1';let pending=false,baseline='',timer=0;
+              const buttons=()=>[...card.querySelectorAll('button')];
+              const clean=()=>{
+                for(const b of buttons()){
+                  const label=(b.innerText||b.textContent||'').trim().toLowerCase();
+                  const keep=label==='follow'||label==='close';
+                  b.style.display=keep?'inline-flex':'none';
+                  if(keep)b.setAttribute('aria-label',label==='follow'?'Follow creature':'Close creature popup');
+                }
+                card.querySelectorAll('*').forEach(el=>{
+                  if(el.tagName==='BUTTON')return;
+                  el.style.fontSize='0px';el.style.lineHeight='0';el.style.color='transparent';el.style.boxShadow='none';
+                });
+                const has=buttons().some(b=>{const t=(b.innerText||b.textContent||'').trim().toLowerCase();return (t==='follow'||t==='close')&&getComputedStyle(b).display!=='none'});
+                if(pending&&has&&card.textContent.trim()!==baseline){card.classList.add('g-creature-open');pending=false;clearTimeout(timer)}
+              };
+              new MutationObserver(clean).observe(card,{childList:true,subtree:true,characterData:true});
+              clean();
+              document.addEventListener('pointerdown',e=>{
+                if(card.contains(e.target))return;
+                const canvas=e.target&&e.target.closest&&e.target.closest('canvas');
+                if(!canvas)return;
+                baseline=card.textContent.trim();pending=true;card.classList.remove('g-creature-open');
+                clearTimeout(timer);timer=setTimeout(()=>{pending=false},1100);
+              },true);
+              card.addEventListener('click',e=>{
+                const b=e.target.closest&&e.target.closest('button');if(!b)return;
+                if((b.innerText||b.textContent||'').trim().toLowerCase()==='close')card.classList.remove('g-creature-open');
+              });
+            };
+            const wait=()=>{start();if(!document.getElementById('card'))setTimeout(wait,200)};
+            if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wait,{once:true});else wait();
+          })();
+          </script>
+          """
+          if 'GENESIS_UI_REBUILD_2026_12_30' not in s:s=s.replace('</head>',css+'\\n</head>',1)
+          p.write_text(s)
+          PY
+          # Keep the existing Follow-to-viewer bridge, but make its panel compact and hide it on close.
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
