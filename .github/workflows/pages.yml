@@ -703,6 +703,62 @@ jobs:
           p.write_text(s)
           
           PY
+          # Repair the species preview data shape and frame the full creature in a smaller split viewer.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/genesis/view.js')
+          s=p.read_text()
+          s=s.replace(
+            "#gcv-panel{position:fixed;z-index:100;inset:4vh 3vw;background:#101914;color:#e8f1e7;border:1px solid #526b59;border-radius:14px;display:none;grid-template-rows:auto 1fr auto;overflow:hidden;font:14px system-ui;box-shadow:0 18px 70px #000b}",
+            "#gcv-panel{position:fixed;z-index:100;left:50%;top:50%;transform:translate(-50%,-50%);width:min(900px,82vw);height:min(680px,78vh);background:#101914;color:#e8f1e7;border:1px solid #526b59;border-radius:14px;display:none;grid-template-rows:auto 1fr auto;overflow:hidden;font:14px system-ui;box-shadow:0 18px 70px #000b}"
+          )
+          s=s.replace("#gcv-body{display:grid;grid-template-columns:minmax(0,1fr) 205px;min-height:0}","#gcv-body{display:grid;grid-template-columns:205px minmax(0,1fr);min-height:0}")
+          s=s.replace("#gcv-stage{position:relative;min-width:0;min-height:250px;","#gcv-stage{position:relative;min-width:0;min-height:250px;")
+          s=s.replace("#gcv-side{padding:13px;background:#17231b;overflow:auto;border-left:1px solid #405344}","#gcv-side{grid-column:1;grid-row:1;padding:13px;background:#17231b;overflow:auto;border-right:1px solid #405344;border-left:0}")
+          s=s.replace("@media(max-width:620px){#gcv-panel{inset:2vh 2vw}#gcv-body{grid-template-columns:1fr;grid-template-rows:minmax(220px,1fr) auto}#gcv-side{border-left:0;border-top:1px solid #405344;max-height:31vh;display:grid;grid-template-columns:1fr 1fr;gap:0 12px}#gcv-side label{margin-top:7px}}",
+            "@media(max-width:620px){#gcv-panel{left:2vw;top:2vh;transform:none;width:96vw;height:96vh}#gcv-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}#gcv-stage{grid-column:1;grid-row:1;min-height:0}#gcv-side{grid-column:1;grid-row:2;border:0;border-top:1px solid #405344;max-height:28vh;display:grid;grid-template-columns:1fr 1fr;gap:0 12px}#gcv-side label{margin-top:7px}}"
+          )
+          # Species genes are stored as arrays, while model() expects named gene properties.
+          old="function showSpecies(i){const sp=speciesList()[i];if(!sp||!turntable)return;clearModel();try{activeModel=model(sp.g);if(activeModel){activeModel.position.y=Number($('height').value)||0;turntable.add(activeModel)}}catch(e){$('count').textContent='Preview unavailable'}}"
+          new="""function showSpecies(i){
+            const sp=speciesList()[i];if(!sp||!turntable)return;clearModel();
+            try{
+              const raw=sp.g||[],keys=['size','segments','limbs','limbLen','fins','wings','shell','fur','eyes','mouth','meat','hue','photo','gills','burrow','pattern','muscle','plant'];
+              const genes=Array.isArray(raw)||ArrayBuffer.isView(raw)?Object.fromEntries(keys.map((k,n)=>[k,Number(raw[n]??0)])):raw;
+              activeModel=model(genes);
+              if(!activeModel)throw new Error('Creature model returned empty');
+              activeModel.position.y=Number($('height').value)||0;
+              turntable.add(activeModel);
+              const box=new T.Box3().setFromObject(activeModel),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
+              const span=Math.max(size.x,size.y,size.z,.8),distance=Math.max(3.2,span*2.35);
+              camera.position.set(center.x,center.y+span*.12,center.z+distance);
+              camera.lookAt(center);camera.updateProjectionMatrix();
+              $('hint').textContent=(sp.name||'Creature')+' · drag to rotate';
+            }catch(e){console.error('GENESIS species preview failed',e);$('count').textContent='Preview unavailable';$('hint').textContent='Could not build this species preview'}
+          }"""
+          if old not in s: raise SystemExit('showSpecies function pattern not found')
+          s=s.replace(old,new)
+          old="function draw(){requestAnimationFrame(draw);if(turntable)turntable.rotation.y+=spin*.008;if(activeModel)activeModel.position.y=Number($('height').value)||0;if(renderer)renderer.render(scene,camera)}"
+          new="""function draw(){
+            requestAnimationFrame(draw);
+            if(turntable)turntable.rotation.y+=spin*.008;
+            if(activeModel){
+              activeModel.position.y=Number($('height').value)||0;
+              const moving=activeModel.userData&&activeModel.userData.moving||[];
+              const t=Date.now()*.006;
+              for(const [part,kind,phase] of moving){
+                if(kind==='leg')part.rotation.x=Math.sin(t*1.4+phase)*.48;
+                else if(kind==='tail')part.rotation.y=Math.sin(t)*.5;
+                else if(kind==='fin')part.rotation.x=Math.sin(t)*.4;
+                else if(kind==='wing')part.rotation.z=phase*Math.sin(t*2)*.35;
+              }
+            }
+            if(renderer)renderer.render(scene,camera)
+          }"""
+          if old not in s: raise SystemExit('draw function pattern not found')
+          s=s.replace(old,new)
+          p.write_text(s)
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
