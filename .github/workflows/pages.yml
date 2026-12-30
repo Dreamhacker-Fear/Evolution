@@ -233,7 +233,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view v0.1.13 >/dev/null 2>&1; then
-  echo "GENESIS v0.1.13 already exists; release is already published."
-else
-  gh release create v0.1.13 --target "$GITHUB_SHA" --title "GENESIS v0.1.13" --notes "Persistent planet-wide ice age: gradual global ice-sheet expansion, a long stable glaciation period, gradual retreat, and save/load persistence. The Pages deployment is included."
-fi
+            echo "GENESIS v0.1.13 already exists; release is already published."
+          else
+            gh release create v0.1.13 --target "$GITHUB_SHA" --title "GENESIS v0.1.13" --notes "Persistent planet-wide ice age: gradual global ice-sheet expansion, a long stable glaciation period, gradual retreat, and save/load persistence. The Pages deployment is included."
+          fi
