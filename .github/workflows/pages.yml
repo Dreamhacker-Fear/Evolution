@@ -110,6 +110,53 @@ jobs:
           root.userData={moving,legs,land};return root;""")
           p.write_text(s)
           PY
+          # Versioned update notice; keep the existing IndexedDB/localStorage world save intact.
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          build=os.environ.get('GITHUB_SHA','dev')
+          p=Path('_site/genesis/index.html')
+          s=p.read_text()
+          s=s.replace('</head>', '<meta name="genesis-build" content="'+build+'">\n</head>')
+          s=s.replace('</body>', '''<div id="genesis-update" role="status" aria-live="polite" style="display:none;position:fixed;z-index:9999;left:12px;right:12px;top:12px;padding:12px 14px;background:#10213b;border:1px solid #6b9cff;border-radius:12px;color:#eaf2ff;box-shadow:0 8px 30px #0009">
+            <strong>GENESIS — NEW UPDATE</strong>
+            <div style="margin:4px 0 8px">Refresh to apply the latest version. Your saved world and evolution progress will be kept.</div>
+            <button id="genesis-refresh" type="button" style="background:#2f5fc0;color:white;border:1px solid #7da8ff;border-radius:8px;padding:7px 12px">Save &amp; refresh</button>
+          </div>
+          </body>''')
+          p.write_text(s)
+          p=Path('_site/genesis/view.js')
+          s=p.read_text()
+          s += """
+          // Show the refresh prompt only when a returning player has a newer build.
+          (() => {
+            const meta=document.querySelector('meta[name="genesis-build"]');
+            const build=meta&&meta.content;
+            if(!build)return;
+            const key='genesis-last-build';
+            const previous=localStorage.getItem(key);
+            if(!previous){localStorage.setItem(key,build);return;}
+            if(previous===build)return;
+            const banner=document.getElementById('genesis-update');
+            const button=document.getElementById('genesis-refresh');
+            if(!banner||!button)return;
+            banner.style.display='block';
+            button.addEventListener('click',()=>{
+              try{send({type:'save'});}catch(e){}
+              localStorage.setItem(key,build);
+              location.reload();
+            });
+          })();
+          """
+          p.write_text(s)
+          p=Path('_site/genesis/sw.js')
+          p.write_text("""const C='genesis-'+(document.currentScript?.dataset?.build||'latest');
+          const FILES=['./','index.html','sim.js','host.js','worker.js','view.js','manifest.json','icon.svg','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
+          self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
+          self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('genesis-')&&k!==C)await caches.delete(k);await self.clients.claim()})()));
+          self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith((async()=>{try{const r=await fetch(e.request);if(r.ok&&(new URL(e.request.url).origin===location.origin)){const c=await caches.open(C);c.put(e.request,r.clone())}return r}catch(err){return (await caches.match(e.request))||Response.error()}})())});
+          """.replace("'latest'","'"+build+"'"))
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
       - uses: actions/upload-pages-artifact@v3
