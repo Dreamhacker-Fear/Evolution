@@ -1190,6 +1190,65 @@ jobs:
           if 'GENESIS_RAIL_STAYS_OPEN' not in s:s=s.replace('</head>',css+'\\n</head>',1)
           p.write_text(s)
           PY
+          # GENESIS compact draggable tabs, consistent typography, outside-tap close, and spawn toolbar.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/genesis/index.html')
+          s=p.read_text()
+          css=r"""
+          <style id="GENESIS_COMPACT_TOOLBAR_2026">
+          :root{--g-ui-font:inherit}
+          #dock{width:88px!important;min-width:88px!important;max-width:88px!important;max-height:72vh!important;padding:4px!important;gap:3px!important;font:inherit!important}
+          #dock #tabs{display:flex!important;flex-direction:column!important;gap:2px!important}
+          #dock #tabs button{font:inherit!important;font-size:10px!important;min-height:23px!important;padding:3px 4px!important;white-space:normal!important}
+          #dock,#dock * ,#sheet,#sheet * ,#card,#card *{font-family:inherit!important}
+          #sheet{width:min(210px,calc(100vw - 112px))!important;max-width:210px!important;max-height:65vh!important;overflow:auto!important;padding:7px!important;font-size:11px!important}
+          #sheet button,#sheet input,#sheet select{font:inherit!important;font-size:10px!important;min-height:22px!important;padding:3px 5px!important}
+          #sheet .item{padding:5px!important;margin:3px 0!important}
+          #card{width:132px!important;height:34px!important;min-height:34px!important;padding:3px!important}
+          #g-tools{position:fixed;z-index:600;right:8px;bottom:8px;display:flex;flex-direction:column;gap:4px;padding:4px;background:#111114eF}
+          #g-tools button{font:inherit;font-size:10px;min-height:25px;padding:4px 7px;color:#eee;background:#242428;border:0;border-radius:2px}
+          #dock,#sheet,#card,#g-tools{transition:opacity .18s ease,transform .2s ease}
+          #dock{animation:g-side-in .22s ease-out both}
+          @keyframes g-side-in{from{opacity:0;transform:translate(-9px,-50%)}to{opacity:1;transform:translate(0,-50%)}}
+          @media(max-width:700px){#dock{width:78px!important;min-width:78px!important;max-width:78px!important;left:4px!important}#sheet{width:min(190px,calc(100vw - 94px))!important;max-width:190px!important;right:4px!important}#g-tools{right:4px;bottom:4px}}
+          </style>
+          """
+          if 'GENESIS_COMPACT_TOOLBAR_2026' not in s:s=s.replace('</head>',css+'\\n</head>',1)
+          js=r"""
+          <script id="GENESIS_SPAWN_TOOLBAR_2026">
+          (()=>{const start=()=>{
+            if(document.getElementById('g-tools'))return;
+            const dock=document.getElementById('dock');if(!dock)return;
+            const bar=document.createElement('div');bar.id='g-tools';
+            const spawn=document.createElement('button');spawn.type='button';spawn.textContent='Spawn';
+            spawn.title='Open species and spawn controls';
+            spawn.addEventListener('click',()=>{
+              const tabs=[...dock.querySelectorAll('#tabs button')];
+              const b=tabs.find(x=>/species|life|creature/i.test((x.textContent||'').trim()));
+              if(b)b.click();
+              else {const w=tabs.find(x=>/world/i.test((x.textContent||'').trim()));if(w)w.click();}
+            });
+            bar.append(spawn);document.body.append(bar);
+            document.addEventListener('pointerdown',e=>{
+              const sheet=document.getElementById('sheet');
+              if(!sheet||!sheet.classList.contains('open'))return;
+              if(sheet.contains(e.target)||dock.contains(e.target)||bar.contains(e.target))return;
+              const active=document.activeElement;
+              if(active&&sheet.contains(active)&&/INPUT|SELECT|TEXTAREA/.test(active.tagName))return;
+              const close=[...sheet.querySelectorAll('button')].find(x=>/^(close|×|✕)$/i.test((x.textContent||'').trim()));
+              if(close)close.click();
+              else {sheet.style.display='none';sheet.classList.remove('open');}
+            },true);
+          };
+          const wait=()=>{start();if(!document.getElementById('dock'))setTimeout(wait,250)};
+          if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wait,{once:true});else wait();
+          })();
+          </script>
+          """
+          if 'GENESIS_SPAWN_TOOLBAR_2026' not in s:s=s.replace('</body>',js+'\\n</body>',1)
+          p.write_text(s)
+          PY
           # Keep the existing Follow-to-viewer bridge, but make its panel compact and hide it on close.
           mv _site/genesis/* _site/
           rmdir _site/genesis
