@@ -594,8 +594,8 @@ jobs:
           p.write_text(s)
           
           # Add a real spawn action to the species detail panel.
-          needle="box.append(btn('follow',()=>goSpecies(s.id)),btn(compare===s.id?'picked for compare':'compare'"
-          replacement="box.append(btn('follow',()=>goSpecies(s.id)),btn('spawn at map center',()=>{send({type:'spawn',sp:s.id,x:view.x,y:view.y});$('top').textContent='Spawn request: '+nameOf(s.id)}),btn(compare===s.id?'picked for compare':'compare'"
+          needle="btn('follow',()=>goSpecies(s.id)),btn(compare===s.id?'picked for compare':'compare'"
+          replacement="btn('follow',()=>goSpecies(s.id)),btn('spawn at map center',()=>{send({type:'spawn',sp:s.id,x:view.x,y:view.y});$('top').textContent='Spawn request: '+nameOf(s.id)}),btn(compare===s.id?'picked for compare':'compare'"
           if needle not in s:
               raise SystemExit('Could not locate species detail buttons for spawn integration')
           s=s.replace(needle,replacement,1)
