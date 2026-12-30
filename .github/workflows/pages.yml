@@ -462,7 +462,7 @@ jobs:
               const panel=document.getElementById('gcv-panel'),open=document.getElementById('gcv-open');
               if(!panel||!open)return;
               const card=el.parentElement&&el.parentElement.parentElement;
-              const species=Array.isArray(window.M&&M.species)?M.species:[];
+              let species=[];try{species=Array.isArray(M.species)?M.species:[]}catch(e){}
               const context=((card&&card.innerText)||'')+' '+label;
               let index=species.findIndex(sp=>sp&&sp.name&&context.includes(sp.name));
               if(index<0)index=Number(document.getElementById('gcv-species')?.value)||0;
