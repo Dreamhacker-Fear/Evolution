@@ -74,6 +74,41 @@ jobs:
           p.write_text(s)
           p=Path('_site/genesis/sw.js'); p.write_text(p.read_text().replace('genesis-1','genesis-2'))
           p=Path('_site/genesis/index.html'); p.write_text(p.read_text().replace('<title>GENESIS</title>','<title>GENESIS</title>\n<meta name="description" content="Watch a living planet evolve from its first cell. Explore species, ecosystems, forests and the evolutionary tree.">\n<meta name="theme-color" content="#04060d">'))
+          # Add gradual, survivable automatic disasters and adaptive selection.
+          p=Path('_site/sim.js'); s=p.read_text()
+          s=s.replace("function mutate(g,b){", "function mutate(g,b,localTemp){")
+          s=s.replace("  return[ng,nb,muts];", """  if(Number.isFinite(localTemp)&&Math.abs(localTemp-ng[G.temp])>ng[G.tol]*.45){
+            if(rngNext()<.22)ng[G.temp]=clamp(ng[G.temp]+Math.sign(localTemp-ng[G.temp])*R(.8,.15),-20,45);
+            if(rngNext()<.16)ng[G.tol]=clamp(ng[G.tol]+R(.7,.1),4,30);
+            if(localTemp<ng[G.temp]&&rngNext()<.18)ng[G.fur]=clamp(ng[G.fur]+R(.08,.015),0,1);
+          }
+          return[ng,nb,muts];""")
+          s=s.replace("mutate(g,c.b);", "mutate(g,c.b,temp);")
+          s=s.replace("if(S.t%DAY===0){", """if(S.t%DAY===0){
+            if(S.t>=(S.nextDisaster||YEAR*10)){
+              const kinds=['iceage','heatwave','drought','volcano','quake'];
+              const k=kinds[(rngNext()*kinds.length)|0];
+              if(k==='iceage'){S.tempGoal=Math.max(S.tempGoal-5,-8);event('A gradual ice age begins. Polar ice expands while warmer refuges remain.')}
+              else if(k==='heatwave'){S.tempGoal=Math.min(S.tempGoal+3,8);event('A long warming period begins.')}
+              else if(k==='drought'){S.dry=Math.max(S.dry,.42);event('A regional drought begins. Wetlands and coasts remain refuges.')}
+              else disaster(k);
+              S.nextDisaster=S.t+YEAR*R(18,8);
+            }""")
+          s=s.replace("t:0,gtemp:0", "t:0,nextDisaster:0,gtemp:0")
+          s=s.replace("cells=geography(seed);", "S.nextDisaster=S.t+YEAR*R(18,8);\\n  cells=geography(seed);",1)
+          s=s.replace("else if(k==='iceage'){S.tempGoal-=13;event('You trigger an ice age.')}", "else if(k==='iceage'){S.tempGoal=Math.max(-8,S.tempGoal-5);event('A gradual ice age begins. Warmer refuges remain.')}")
+          p.write_text(s)
+          # Increase creature mesh resolution and improve anatomical proportions.
+          p=Path('_site/view.js'); s=p.read_text()
+          s=s.replace("new T.SphereGeometry(1,10,8),cone=new T.ConeGeometry(1,1,6),rod=new T.CylinderGeometry(1,.6,1,5),dome=new T.SphereGeometry(1,10,6", "new T.SphereGeometry(1,28,20),cone=new T.ConeGeometry(1,1,12),rod=new T.CylinderGeometry(1,.6,1,12),dome=new T.SphereGeometry(1,24,16")
+          s=s.replace("long=1.15,land=g.gills<.55;", "long=1.28,land=g.gills<.55;")
+          s=s.replace("const r=.5*(1-s*.07),z=-s*.6*long;", "const taper=1-s/Math.max(1,n)*.34,shoulder=s===0?1.12:1, r=.46*taper*shoulder,z=-s*.58*long;")
+          s=s.replace("add(ball,g.pattern>.5&&s%2?dark:skin,0,0,z,r,r*(1-g.shell*.2),r*long);", "add(ball,g.pattern>.5&&s%2?dark:skin,0,0,z,r*1.08,r*(.88-g.shell*.16),r*long*.92);")
+          s=s.replace("if(g.eyes>.15)for(const d of[-1,1]){const s=.07+g.eyes*.17;add(ball,white,d*.23,.22,.42,s);add(ball,black,d*.24,.23,.42+s*.8,s*.55)}", """if(g.eyes>.15)for(const d of[-1,1]){const es=.065+g.eyes*.15;add(ball,dark,d*.255,.245,.37,es*1.3,es*1.2,es*.7);add(ball,white,d*.255,.25,.405,es,es,es*.65);add(ball,black,d*.265,.255,.447,es*.48,es*.52,es*.35)}""")
+          s=s.replace("root.userData={moving,legs,land};return root;", """if(n>1){const neck=add(ball,skin,0,.015,.48,.22,.24,.28);neck.rotation.x=-.25}
+          if(g.muscle>.45){for(const d of[-1,1])add(ball,skin,d*.29,-.08,-.05,.17+g.muscle*.08,.22+g.muscle*.1,.34)}
+          root.userData={moving,legs,land};return root;""")
+          p.write_text(s)
           PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
