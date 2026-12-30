@@ -313,6 +313,15 @@ jobs:
           s=p.read_text().replace("importScripts('sim.js','host.js');","const build=new URL(self.location.href).searchParams.get('build');\nimportScripts('sim.js?build='+encodeURIComponent(build||'current'),'host.js?build='+encodeURIComponent(build||'current'));")
           p.write_text(s)
           PY
+          # Rewrite the original HTML's obsolete CDN example-loader URLs too.
+          python - <<'PY'
+          from pathlib import Path
+          for p in Path('_site/genesis').rglob('*.html'):
+              s=p.read_text()
+              s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/loaders/GLTFLoader.js','GLTFLoader.js')
+              s=s.replace('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/utils/SkeletonUtils.js','SkeletonUtils.js')
+              p.write_text(s)
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
