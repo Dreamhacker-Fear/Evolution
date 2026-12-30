@@ -759,6 +759,88 @@ jobs:
           s=s.replace(old,new)
           p.write_text(s)
           PY
+          # Phone-first layout: keep the world visible and move controls into a narrow side rail.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/genesis/index.html')
+          s=p.read_text()
+          css=r"""
+          <style id="GENESIS_PHONE_SIDE_PANEL">
+          html,body{overflow:hidden}
+          #dock{position:fixed!important;z-index:80!important;left:8px!important;top:50%!important;bottom:auto!important;right:auto!important;transform:translateY(-50%)!important;width:clamp(170px,21vw,245px)!important;max-height:88dvh!important;overflow-y:auto!important;display:flex!important;flex-direction:column!important;gap:7px!important}
+          #tabs{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+          #sheet,#card{max-width:min(360px,calc(100vw - 205px))!important;max-height:82dvh!important;overflow:auto!important}
+          @media (max-width:700px){
+            #dock{left:6px!important;top:8px!important;bottom:8px!important;transform:none!important;width:clamp(150px,27vw,205px)!important;max-height:none!important;padding:7px!important}
+            #tabs{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+            #sheet,#card{left:auto!important;right:6px!important;top:8px!important;bottom:8px!important;width:min(310px,calc(100vw - 170px))!important;max-width:none!important;max-height:none!important}
+          }
+          @media (max-height:430px){
+            #dock{top:5px!important;bottom:5px!important;max-height:none!important}
+            #top{left:auto!important;right:8px!important;top:6px!important;max-width:calc(100vw - 190px)!important}
+          }
+          </style>
+          """
+          if 'GENESIS_PHONE_SIDE_PANEL' not in s:s=s.replace('</head>',css+'\n</head>',1)
+          p.write_text(s)
+          p=Path('_site/genesis/view.js')
+          s=p.read_text()
+          # Compact floating inspection window; the world remains visible beside the UI.
+          s=s.replace(
+            "width:min(900px,82vw);height:min(680px,78vh);",
+            "width:min(300px,34vw);height:min(300px,48vh);"
+          )
+          s=s.replace(
+            "left:50%;top:50%;transform:translate(-50%,-50%);",
+            "left:auto;right:12px;top:12px;transform:none;"
+          )
+          s=s.replace(
+            "@media(max-width:620px){#gcv-panel{left:2vw;top:2vh;transform:none;width:96vw;height:96vh}",
+            "@media(max-width:620px){#gcv-panel{left:auto;right:8px;top:auto;bottom:8px;transform:none;width:min(250px,42vw);height:min(245px,48vh)}"
+          )
+          s=s.replace(
+            "#gcv-body{grid-template-columns:205px minmax(0,1fr);min-height:0}",
+            "#gcv-body{grid-template-columns: minmax(0,1fr);min-height:0}"
+          )
+          s=s.replace(
+            "#gcv-side{grid-column:1;grid-row:1;padding:13px;",
+            "#gcv-side{grid-column:1;grid-row:2;padding:7px;"
+          )
+          s=s.replace(
+            "#gcv-stage{position:relative;min-width:0;min-height:250px;",
+            "#gcv-stage{position:relative;grid-column:1;grid-row:1;min-width:0;min-height:130px;"
+          )
+          s=s.replace(
+            "#gcv-side{grid-column:1;grid-row:2;border:0;border-top:1px solid #405344;max-height:28vh;",
+            "#gcv-side{grid-column:1;grid-row:2;border:0;border-top:1px solid #405344;max-height:92px;"
+          )
+          # Open a compact preview for the currently selected species on load.
+          bridge='// GENESIS_FOLLOW_VIEWER_BRIDGE'
+          if bridge in s and 'GENESIS_INITIAL_SELECTED_PREVIEW' not in s:
+            s += """
+          // GENESIS_INITIAL_SELECTED_PREVIEW
+          (() => {
+            const start=()=>{
+              try{
+                const id=typeof sel!=='undefined'&&sel?(sel.sp||sel.species||0):0;
+                const list=Array.isArray(M.species)?M.species:[];
+                const chosen=id?list.find(x=>Number(x.id)===Number(id)):list[0];
+                if(chosen){
+                  const trigger=document.getElementById('gcv-open');
+                  if(trigger)trigger.click();
+                  setTimeout(()=>{
+                    const select=document.getElementById('gcv-species');
+                    const index=list.findIndex(x=>x&&Number(x.id)===Number(chosen.id));
+                    if(select&&index>=0){select.value=String(index);select.dispatchEvent(new Event('change'))}
+                  },100);
+                }
+              }catch(e){console.warn('Initial selected creature preview unavailable',e)}
+            };
+            setTimeout(start,900);
+          })();
+          """
+          p.write_text(s)
+          PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
           # Fail the build if any generated browser script has invalid JavaScript.
