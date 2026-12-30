@@ -73,7 +73,7 @@ jobs:
           s=s.replace("['vegetation','plants and algae'],['deadmatter'","['vegetation','plants and algae'],['trees','tree biomass'],['deadmatter'")
           p.write_text(s)
           p=Path('_site/genesis/sw.js'); p.write_text(p.read_text().replace('genesis-1','genesis-2'))
-          p=Path('_site/genesis/index.html'); p.write_text(p.read_text().replace('<title>GENESIS</title>','<title>GENESIS — Living Planet</title>\n<meta name="description" content="Watch a living planet evolve from its first cell. Explore species, ecosystems, forests and the evolutionary tree.">\n<meta name="theme-color" content="#04060d">'))
+          p=Path('_site/genesis/index.html'); p.write_text(p.read_text().replace('<title>GENESIS</title>','<title>GENESIS</title>\n<meta name="description" content="Watch a living planet evolve from its first cell. Explore species, ecosystems, forests and the evolutionary tree.">\n<meta name="theme-color" content="#04060d">'))
           PY
           mv _site/genesis/* _site/
           rmdir _site/genesis
