@@ -26,21 +26,91 @@ jobs:
           rmdir _site/genesis
           sed -i "s/__BUILD__/$GITHUB_SHA/g" _site/index.html _site/sw.js
           for f in sim host worker view creatures gfx ui; do node --check _site/$f.js; done
-      - name: Diagnose blank world startup
+      - name: Separate follow action and compact character viewer
         run: |
-          echo '--- HTML script and canvas references ---'
-          grep -nE 'script|canvas|loading|module' _site/index.html | head -n 100 || true
-          echo '--- Runtime startup/render references ---'
-          grep -nE 'WebGLRenderer|requestAnimationFrame|renderer\.render|DOMContentLoaded|addEventListener\(.load|function init|async function|new THREE|OrbitControls|GLTFLoader|loading Genesis|Loading Genesis|fatal|catch\(' _site/*.js | head -n 240 || true
-          echo '--- VIEWER AND FOLLOW UI SOURCE ---'
-          sed -n '1,90p' _site/view.js
-          sed -n '400,490p' _site/view.js
-          echo '--- INDEX HTML FULL SOURCE ---'
-          sed -n '1,180p' _site/index.html
-          echo '--- FOLLOW/CARD LOGIC IN VIEW.JS ---'
-          grep -nE -C 4 'follow|Follow|card|selected|inspect|inspect' _site/view.js | head -n 260 || true
-          echo '--- File sizes ---'
-          wc -c _site/*.js _site/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+
+          html_path = Path('_site/index.html')
+          html = html_path.read_text()
+          old_keep = "const keep=label==='follow'||label==='close';"
+          if old_keep not in html:
+              raise SystemExit('Follow action-card hook not found')
+          html = html.replace(old_keep, "const keep=label==='follow';", 1)
+          old_click = "if((b.innerText||b.textContent||'').trim().toLowerCase()==='close')card.classList.remove('g-creature-open');"
+          if old_click not in html:
+              raise SystemExit('Follow action-card click hook not found')
+          html = html.replace(old_click, "if((b.innerText||b.textContent||'').trim().toLowerCase()==='follow'){card.classList.remove('g-creature-open');card.style.display='none';}", 1)
+          css = """
+          /* GENESIS compact follow action: only the Follow control floats in the centre. */
+          #card.g-creature-open{
+            position:fixed!important;left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;
+            transform:translate(-50%,-50%)!important;width:auto!important;max-width:calc(100vw - 32px)!important;
+            max-height:none!important;overflow:visible!important;padding:0!important;margin:0!important;
+            background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;
+            z-index:110!important;opacity:1!important
+          }
+          #card.g-creature-open button{
+            display:inline-flex!important;align-items:center;justify-content:center;min-width:104px;min-height:42px;
+            padding:10px 20px!important;border-radius:12px!important;background:var(--acc)!important;
+            color:#06140e!important;border:1px solid #8ce8bf!important;box-shadow:0 8px 26px #0008!important;
+            font-size:14px!important;font-weight:700!important
+          }
+          #gcv-panel{
+            position:fixed!important;z-index:65!important;left:max(8px,env(safe-area-inset-left))!important;
+            right:auto!important;top:54px!important;width:min(168px,46vw)!important;height:154px!important;
+            max-height:calc(100dvh - 70px)!important;grid-template-rows:28px 1fr!important;
+            border-radius:12px!important;overflow:hidden!important
+          }
+          #gcv-head{min-height:28px!important;padding:3px 5px 3px 8px!important;font-size:10px!important}
+          #gcv-head strong{font-size:10px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+          #gcv-head button{font-size:10px!important;padding:2px 6px!important;min-height:22px!important}
+          #gcv-body,#gcv-stage{height:100%!important;min-height:0!important}
+          #gcv-canvas{width:100%!important;height:100%!important}
+          body.gcv-active #sheet,body.gcv-active #card{display:none!important}
+          @media(orientation:landscape){
+            #gcv-panel{top:48px!important;width:min(168px,24vw)!important;height:min(150px,calc(100dvh - 60px))!important}
+          }
+          @media(max-height:420px){
+            #gcv-panel{top:42px!important;height:min(132px,calc(100dvh - 48px))!important}
+          }
+          """
+          if '</style>' not in html:
+              raise SystemExit('UI style closing tag not found')
+          html = html.replace('</style>', css + '\n</style>', 1)
+          html_path.write_text(html)
+
+          view_path = Path('_site/view.js')
+          view = view_path.read_text()
+          old_card = "function showCard(){\n  const c=$('card');if(!sel||tab){"
+          new_card = "function showCard(){\n  const c=$('card');if(document.body.classList.contains('gcv-active')){c.style.display='none';return}if(!sel||tab){"
+          if old_card not in view:
+              raise SystemExit('showCard insertion point not found')
+          view = view.replace(old_card, new_card, 1)
+
+          old_open = "function openViewer(){panel.style.display='grid';"
+          new_open = "function openViewer(){document.body.classList.add('gcv-active');document.body.classList.remove('menu','spd');$('sheet').style.display='none';$('card').style.display='none';panel.style.display='grid';"
+          if old_open not in view:
+              raise SystemExit('openViewer insertion point not found')
+          view = view.replace(old_open, new_open, 1)
+
+          old_events = "open.addEventListener('click',openViewer);$('close').addEventListener('click',()=>panel.style.display='none');"
+          new_events = """open.addEventListener('click',openViewer);
+          $('close').addEventListener('click',()=>{panel.style.display='none';document.body.classList.remove('gcv-active')});
+          const panelGuard=new MutationObserver(()=>{
+            if(!document.body.classList.contains('gcv-active'))return;
+            const sheet=document.getElementById('sheet'),card=document.getElementById('card');
+            if((sheet&&getComputedStyle(sheet).display!=='none')||(card&&getComputedStyle(card).display!=='none')){
+              panel.style.display='none';document.body.classList.remove('gcv-active');
+            }
+          });
+          panelGuard.observe(document.body,{subtree:true,attributes:true,attributeFilter:['style','class']});"""
+          if old_events not in view:
+              raise SystemExit('viewer event hooks not found')
+          view = view.replace(old_events, new_events, 1)
+          view_path.write_text(view)
+          PY
+          for f in view; do node --check _site/$f.js; done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
