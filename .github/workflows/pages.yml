@@ -26,6 +26,14 @@ jobs:
           rmdir _site/genesis
           sed -i "s/__BUILD__/$GITHUB_SHA/g" _site/index.html _site/sw.js
           for f in sim host worker view creatures gfx ui; do node --check _site/$f.js; done
+      - name: Diagnose blank world startup
+        run: |
+          echo '--- HTML script and canvas references ---'
+          grep -nE 'script|canvas|loading|module' _site/index.html | head -n 100 || true
+          echo '--- Runtime startup/render references ---'
+          grep -nE 'WebGLRenderer|requestAnimationFrame|renderer\.render|DOMContentLoaded|addEventListener\(.load|function init|async function|new THREE|OrbitControls|GLTFLoader|loading Genesis|Loading Genesis|fatal|catch\(' _site/*.js | head -n 240 || true
+          echo '--- File sizes ---'
+          wc -c _site/*.js _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
