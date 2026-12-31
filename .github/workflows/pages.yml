@@ -123,6 +123,12 @@ jobs:
               view_path.write_text(view)
           PY
           node --check _site/view.js
+          echo '--- ORIGINAL MENU SOURCE ---'
+          grep -nEi 'hamburger|menu|☰|nav|tabs|toggle' _site/ui.js _site/index.html _site/view.js | head -140 || true
+          echo '--- ORIGINAL MENU CSS ---'
+          grep -nEi '#tabs|menu|hamburger|nav' _site/ui.css _site/style.css _site/index.html 2>/dev/null | head -100 || true
+          echo '--- DISASTER ALERT FUNCTION ---'
+          nl -ba _site/view.js | sed -n '368,405p'
           echo '--- VIEWER LINES 320-340 ---'
           nl -ba _site/view.js | sed -n '320,340p'
           echo '--- DISASTER DATA REFERENCES ---'
