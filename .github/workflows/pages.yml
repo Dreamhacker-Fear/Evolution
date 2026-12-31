@@ -98,21 +98,20 @@ jobs:
           s=p.read_text()
           # Remove the incorrectly added standalone WORLD EVENTS button/panel.
           s=re.sub(r'/\* Persistent disaster info toggle;.*?\}\)\(\);', '', s, flags=re.S)
-          # Default to visible, preserving the existing behaviour until the user switches it off.
-          s=s.replace('const cfg={disasters:1,', 'const cfg={disasterNotifications:1,disasters:1,', 1)
-          # Add a normal selector alongside the existing Settings selectors.
-          needle='settings(box){'
-          control="settings(box){\n  sel_('Disaster notifications','disasterNotifications',[[0,'off'],[1,'on']],()=>keep());"
-          if needle not in s:
-              raise SystemExit('Settings renderer signature not found')
+          # Add a default setting without disturbing the existing saved options.
+          s=re.sub(r'const cfg=\\{', 'const cfg={disasterNotifications:1,', s, count=1) if 'disasterNotifications' not in s else s
+          # sel_ is a local const inside settings(); add the control only AFTER its declaration.
           if "sel_('Disaster notifications'" not in s:
-              s=s.replace(needle,control,1)
-          # Stop creating the large in-world alert banners when the setting is off.
-          old='function alertDisaster(before){if(!before)return;'
-          new='function alertDisaster(before){if(!before||cfg.disasterNotifications===0)return;'
-          if old not in s:
-              raise SystemExit('Disaster alert function signature not found')
-          s=s.replace(old,new,1)
+              lines=s.splitlines(True)
+              start=next((i for i,line in enumerate(lines) if line.lstrip().startswith('settings(box){')),None)
+              if start is None: raise SystemExit('Settings renderer not found')
+              pos=next((i for i in range(start+1,min(len(lines),start+12)) if 'const sel_=' in lines[i]),None)
+              if pos is None: raise SystemExit('Settings selector helper not found')
+              lines.insert(pos+1, "  sel_('Disaster notifications','disasterNotifications',[[0,'off'],[1,'on']],()=>keep());\\n")
+              s=''.join(lines)
+          # The notification renderer must return before creating a banner when disabled.
+          s=re.sub(r'function alertDisaster\\(before\\)\\{if\\(!before(?:\\|\\|cfg\\.disasterNotifications===0)?\\)return;', 'function alertDisaster(before){if(!before||cfg.disasterNotifications===0)return;', s, count=1)
+          if 'cfg.disasterNotifications===0' not in s: raise SystemExit('Could not patch disaster notification guard')
           p.write_text(s)
           PY
           node --check _site/view.js
