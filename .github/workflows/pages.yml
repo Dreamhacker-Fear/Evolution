@@ -35,8 +35,10 @@ jobs:
           echo '--- VIEWER AND FOLLOW UI SOURCE ---'
           sed -n '1,90p' _site/view.js
           sed -n '400,490p' _site/view.js
-          echo '--- HTML UI STYLE AND FOLLOW MARKUP ---'
-          grep -nE 'follow|viewer|inspect|character|panel|\.panel|\.follow|canvas|z-index|position:fixed' _site/index.html | head -n 240 || true
+          echo '--- INDEX HTML FULL SOURCE ---'
+          sed -n '1,180p' _site/index.html
+          echo '--- VIEWER SOURCE ---'
+          sed -n '430,485p' _site/view.js
           echo '--- File sizes ---'
           wc -c _site/*.js _site/index.html
       - uses: actions/upload-pages-artifact@v3
