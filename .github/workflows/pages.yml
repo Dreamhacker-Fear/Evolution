@@ -26,246 +26,63 @@ jobs:
           rmdir _site/genesis
           sed -i "s/__BUILD__/$GITHUB_SHA/g" _site/index.html _site/sw.js
           for f in sim host worker view creatures gfx ui; do node --check _site/$f.js; done
-      - name: Repair mobile navigation and viewer guard
+      - name: Restore original navigation and add live disaster toggle
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
-
-          html_path = Path('_site/index.html')
-          html = html_path.read_text()
-          css = """
-          /* Mobile navigation: keep tabs compact, reachable and clear of the status card. */
-          .genesis-mobile-tabs {
-            position:fixed!important;left:max(12px,env(safe-area-inset-left))!important;
-            top:220px!important;right:auto!important;bottom:auto!important;
-            z-index:160!important;width:116px!important;max-width:34vw!important;
-            height:auto!important;max-height:calc(100dvh - 250px)!important;
-            display:flex!important;flex-direction:column!important;align-items:stretch!important;
-            justify-content:flex-start!important;gap:6px!important;overflow-y:auto!important;
-            padding:0!important;margin:0!important;background:transparent!important;
-            border:0!important;box-shadow:none!important;transform:none!important
-          }
-          .genesis-mobile-tabs button,.genesis-mobile-tabs [role="button"] {
-            box-sizing:border-box!important;display:flex!important;position:relative!important;
-            inset:auto!important;transform:none!important;width:100%!important;min-width:0!important;
-            max-width:100%!important;height:auto!important;min-height:40px!important;
-            max-height:48px!important;padding:8px 10px!important;margin:0!important;
-            border-radius:10px!important;font-size:13px!important;line-height:1.15!important;
-            white-space:normal!important;overflow:hidden!important;text-overflow:ellipsis!important;
-            justify-content:center!important;align-items:center!important
-          }
-          .genesis-mobile-tab-single {
-            position:fixed!important;left:max(12px,env(safe-area-inset-left))!important;
-            top:220px!important;z-index:160!important;width:116px!important;min-width:0!important;
-            max-width:34vw!important;min-height:40px!important;height:auto!important;
-            padding:8px 10px!important;font-size:13px!important;border-radius:10px!important;
-            transform:none!important
-          }
-          @media(max-height:520px) {
-            .genesis-mobile-tabs,.genesis-mobile-tab-single {top:150px!important;max-height:calc(100dvh - 170px)!important}
-          }
-          """
-          if '</style>' in html and 'genesis-mobile-tabs' not in html:
-              html = html.replace('</style>', css + '\n</style>', 1)
-          elif 'genesis-mobile-tabs' not in html:
-              html = html.replace('</head>', '<style>' + css + '</style></head>', 1)
-
-          script = """
-          <script id="genesis-mobile-nav-repair">
-          (() => {
-            const fix = () => {
-              const controls = [...document.querySelectorAll('button,[role="button"]')];
-              const species = controls.find(el => (el.innerText || el.textContent || '').trim().toLowerCase() === 'species');
-              if (!species) return;
-              let group = null;
-              let node = species.parentElement;
-              for (let depth = 0; node && depth < 6; depth++, node = node.parentElement) {
-                const buttons = [...node.querySelectorAll('button,[role="button"]')];
-                const text = (node.innerText || node.textContent || '').trim();
-                if (buttons.length >= 2 && buttons.length <= 8 && text.length < 180) {
-                  group = node;
-                  break;
-                }
-              }
-              if (group) {
-                group.classList.add('genesis-mobile-tabs');
-                group.querySelectorAll('button,[role="button"]').forEach(button => {
-                  button.style.setProperty('box-sizing','border-box','important');
-                  button.style.setProperty('width','100%','important');
-                  button.style.setProperty('min-width','0','important');
-                  button.style.setProperty('min-height','40px','important');
-                  button.style.setProperty('height','auto','important');
-                  button.style.setProperty('padding','8px 10px','important');
-                  button.style.setProperty('font-size','13px','important');
-                  button.style.setProperty('transform','none','important');
-                });
-              } else {
-                species.classList.add('genesis-mobile-tab-single');
-              }
-            };
-            fix();
-            new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true});
-          })();
-          </script>
-          """
-          if 'id="genesis-mobile-nav-repair"' not in html:
-              if '</body>' in html:
-                html = html.replace('</body>', script + '\n</body>', 1)
-              else:
-                html += script
-          html_path.write_text(html)
-
-          view_path = Path('_site/view.js')
-          view = view_path.read_text()
-          view, count = re.subn(r'(function\s+openViewer\s*\([^)]*\)\s*\{)', r'\1if(!panel)return;', view, count=1)
-          if count:
-              view_path.write_text(view)
-          PY
-          node --check _site/view.js
-          echo '--- ORIGINAL MENU SOURCE ---'
-          grep -nEi 'hamburger|menu|☰|nav|tabs|toggle' _site/ui.js _site/index.html _site/view.js | head -140 || true
-          echo '--- ORIGINAL MENU CSS ---'
-          grep -nEi '#tabs|menu|hamburger|nav' _site/ui.css _site/style.css _site/index.html 2>/dev/null | head -100 || true
-          echo '--- DISASTER ALERT FUNCTION ---'
-          nl -ba _site/view.js | sed -n '368,405p'
-          echo '--- VIEWER LINES 320-340 ---'
-          nl -ba _site/view.js | sed -n '320,340p'
-          echo '--- DISASTER DATA REFERENCES ---'
-          grep -nEi 'disaster|eruption|iceAge|drought|storm|ash|events' _site/view.js | head -60 || true
-          echo '--- VIEWER NAV / MENU ---'
-          nl -ba _site/view.js | sed -n '338,365p'
-          echo '--- HTML BUTTONS AND PANELS ---'
-          grep -nEi 'menu|tabs|hamburger|world.events|events|nav' _site/index.html | head -100 || true
-      - name: Keep only the Follow button
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('_site/index.html')
-          s=p.read_text()
-          css = """
-          /* The Follow control is a single floating button, never a full action card. */
-          #genesis-follow-only {
-            position:fixed!important;z-index:180!important;
-            top:calc(88px + env(safe-area-inset-top))!important;
-            right:calc(18px + env(safe-area-inset-right))!important;
-            left:auto!important;bottom:auto!important;
-            display:inline-flex!important;align-items:center!important;justify-content:center!important;
-            width:auto!important;min-width:76px!important;max-width:112px!important;
-            min-height:38px!important;height:38px!important;padding:0 14px!important;
-            margin:0!important;transform:none!important;border-radius:10px!important;
-            font:600 13px/1 system-ui,sans-serif!important;white-space:nowrap!important;
-            background:rgba(20,29,32,.94)!important;color:#f2f5f4!important;
-            border:1px solid rgba(255,255,255,.18)!important;
-            box-shadow:0 5px 16px rgba(0,0,0,.24)!important
-          }
-          """
-          if '</style>' in s and 'The Follow control is a single floating button' not in s:
-              s=s.replace('</style>',css+'\\n</style>',1)
-          elif 'The Follow control is a single floating button' not in s:
-              s=s.replace('</head>','<style>'+css+'</style></head>',1)
-          script = r'''
-          <script id="genesis-follow-only-repair">
-          (() => {
-            const normalize = el => (el?.innerText || el?.textContent || '').trim().toLowerCase();
-            const repair = () => {
-              const candidates = [...document.querySelectorAll('button,[role="button"],a')];
-              const follow = candidates.find(el => normalize(el) === 'follow');
-              if (!follow) return;
-              if (follow.id !== 'genesis-follow-only') {
-                follow.id = 'genesis-follow-only';
-                document.body.appendChild(follow);
-              }
-              // Remove the obsolete follow card/sheet after extracting its live button.
-              for (const id of ['card','sheet']) {
-                const obsolete = document.getElementById(id);
-                if (obsolete && obsolete !== follow && !obsolete.contains(follow)) {
-                  obsolete.style.setProperty('display','none','important');
-                }
-              }
-              let parent = follow.parentElement;
-              while (parent && parent !== document.body) {
-                const txt = normalize(parent);
-                const controls = parent.querySelectorAll('button,[role="button"],a').length;
-                if (controls === 0 && parent.id !== 'genesis-disaster-panel') {
-                  parent.style.setProperty('display','none','important');
-                }
-                parent = parent.parentElement;
-              }
-            };
-            repair();
-            new MutationObserver(repair).observe(document.documentElement,{childList:true,subtree:true});
-          })();
-          </script>
-          '''
-          if 'id="genesis-follow-only-repair"' not in s:
-              s=s.replace('</body>',script+'\\n</body>',1) if '</body>' in s else s+script
-          p.write_text(s)
-          PY
-      - name: Restore working navigation and disaster info toggle
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
           p=Path('_site/view.js')
           s=p.read_text()
           s=s.replace("btn('follow',()=>{follow=sel.id;followSp=0;view.alt=10}),btn('species',()=>{spOpen=sel.sp;open('species')})",
                       "btn('follow',()=>{if(!sel)return;follow=sel.id;followSp=0;view.alt=10}),btn('species',()=>{if(!sel)return;spOpen=sel.sp;open('species')})")
-          s=s.replace("function showCard(){\\n  const c=$('card');if(!sel||tab)", "function showCard(){\\n  const c=$('card');if(!c)return;if(!sel||tab)")
-          p.write_text(s)
-
-          p=Path('_site/index.html')
-          h=p.read_text()
-          css = """
-          #genesis-nav-toggle{position:fixed!important;left:14px!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;z-index:99999!important;width:54px!important;height:54px!important;border-radius:14px!important;border:1px solid rgba(255,255,255,.2)!important;background:rgba(12,20,25,.96)!important;color:#f4f7f7!important;font:28px/1 system-ui!important;display:flex!important;align-items:center!important;justify-content:center!important;box-shadow:0 6px 20px #0008!important}
-          #genesis-nav-menu{position:fixed!important;left:14px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;z-index:99998!important;width:min(230px,70vw)!important;max-height:65dvh!important;overflow:auto!important;padding:9px!important;border:1px solid #ffffff30!important;border-radius:14px!important;background:rgba(12,20,25,.97)!important;box-shadow:0 12px 32px #0009!important;display:none}
-          #genesis-nav-menu button{display:block!important;width:100%!important;min-height:42px!important;margin:4px 0!important;padding:9px 12px!important;border:1px solid #ffffff20!important;border-radius:9px!important;background:#1c2a30!important;color:#f4f7f7!important;text-align:left!important;font:14px system-ui!important}
+          toggle = r"""
+          /* Persistent disaster info toggle; reads the live simulation meta and event history. */
+          (() => {
+            if (document.getElementById('genesis-disaster-toggle')) return;
+            const style=document.createElement('style');
+            style.textContent =
+              '#genesis-disaster-toggle{position:fixed!important;right:14px!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;z-index:190!important;min-height:44px!important;padding:0 13px!important;border-radius:12px!important;border:1px solid rgba(255,255,255,.2)!important;background:rgba(12,20,25,.94)!important;color:#f4f7f7!important;font:600 12px/1 system-ui,sans-serif!important;letter-spacing:.04em!important}' +
+              '#genesis-disaster-panel{position:fixed!important;right:14px!important;bottom:calc(72px + env(safe-area-inset-bottom))!important;z-index:189!important;width:min(340px,calc(100vw - 28px))!important;max-height:min(48dvh,390px)!important;overflow:auto!important;padding:14px!important;border:1px solid rgba(255,255,255,.2)!important;border-radius:14px!important;background:rgba(10,18,23,.96)!important;color:#eef3f2!important;box-shadow:0 12px 32px rgba(0,0,0,.4)!important;font:13px/1.45 system-ui,sans-serif!important;display:none}' +
+              '#genesis-disaster-panel h3{margin:0 0 9px!important;font-size:15px!important}' +
+              '#genesis-disaster-panel .gd-line{padding:7px 0!important;border-top:1px solid rgba(255,255,255,.12)!important}' +
+              '#genesis-disaster-panel .gd-muted{opacity:.68}' +
+              '@media(max-width:420px){#genesis-disaster-toggle{min-height:40px!important;font-size:11px!important;padding:0 10px!important}#genesis-disaster-panel{max-height:42dvh!important}}';
+            document.head.append(style);
+            const button=document.createElement('button');
+            button.id='genesis-disaster-toggle';button.type='button';button.textContent='WORLD EVENTS';button.setAttribute('aria-expanded','false');
+            const panel=document.createElement('section');
+            panel.id='genesis-disaster-panel';panel.setAttribute('aria-label','Current world disaster information');
+            const esc=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+            const update=()=>{
+              const events=Array.isArray(M&&M.events)?M.events:[];
+              const disaster=events.filter(e=>/meteor|volcan|quake|tsunami|wildfire|ice age|drought|warming|storm|flood/i.test(String(e&&e.msg||''))).slice(-8).reverse();
+              const conditions=[];
+              if(M&&M.iceAge)conditions.push('Ice age: active');
+              if(M&&Number(M.dry)>0)conditions.push('Drought stress: '+Math.round(Number(M.dry))+'%');
+              if(M&&Number(M.ash)>0)conditions.push('Atmospheric ash: '+Math.round(Number(M.ash))+'%');
+              if(M&&M.gtemp!=null&&Number.isFinite(Number(M.gtemp)))conditions.push('Global temperature: '+Number(M.gtemp).toFixed(1)+' °C');
+              if(M&&Number(M.storms)>0)conditions.push('Storm systems: '+Math.round(Number(M.storms)));
+              const lines=disaster.map(e=>'<div class="gd-line">'+esc(e.msg)+(e.y!=null?' <span class="gd-muted">· year '+esc(e.y)+'</span>':'')+'</div>');
+              panel.innerHTML='<h3>Current world conditions</h3>'+
+                (conditions.length?conditions.map(x=>'<div class="gd-line">'+esc(x)+'</div>').join(''):'<div class="gd-line gd-muted">No active climate indicators reported.</div>')+
+                '<h3 style="margin-top:13px">Recent disasters</h3>'+
+                (lines.length?lines.join(''):'<div class="gd-line gd-muted">No disaster events recorded yet.</div>');
+            };
+            button.addEventListener('click',()=>{
+              const open=panel.style.display!=='block';
+              if(open)update();
+              panel.style.display=open?'block':'none';
+              button.setAttribute('aria-expanded',String(open));
+            });
+            document.body.append(panel,button);
+            setInterval(()=>{if(panel.style.display==='block')update()},1500);
+          })();
           """
-          if 'id="genesis-nav-toggle"' not in h:
-              h=h.replace('</head>','<style>'+css+'</style></head>',1)
-              script = r'''
-              <script id="genesis-nav-repair">
-              (() => {
-                const start = () => {
-                  const tabs = document.getElementById('tabs');
-                  if (!tabs || !tabs.querySelector('[data-t]')) return false;
-                  if (document.getElementById('genesis-nav-toggle')) return true;
-                  const toggle=document.createElement('button');
-                  toggle.id='genesis-nav-toggle';toggle.type='button';toggle.textContent='☰';toggle.setAttribute('aria-label','Open navigation');
-                  const menu=document.createElement('nav');menu.id='genesis-nav-menu';menu.setAttribute('aria-label','Main navigation');
-                  const entries=[['world','World'],['species','Species'],['evolution','Evolution'],['stats','Stats'],['events','World disaster info'],['settings','Settings']];
-                  for(const [key,label] of entries){
-                    const b=document.createElement('button');b.type='button';b.textContent=label;
-                    b.addEventListener('click',()=>{
-                      const target=tabs.querySelector('[data-t="'+key+'"]');
-                      if(target)target.click();
-                      menu.style.display='none';toggle.textContent='☰';
-                    });
-                    menu.appendChild(b);
-                  }
-                  toggle.addEventListener('click',()=>{
-                    const open=menu.style.display!=='block';
-                    menu.style.display=open?'block':'none';toggle.textContent=open?'×':'☰';
-                  });
-                  document.body.append(menu,toggle);
-                  document.addEventListener('click',e=>{
-                    if(menu.style.display==='block'&&!menu.contains(e.target)&&e.target!==toggle){
-                      menu.style.display='none';toggle.textContent='☰';
-                    }
-                  });
-                  return true;
-                };
-                if(!start()){
-                  const mo=new MutationObserver(()=>{if(start())mo.disconnect()});
-                  mo.observe(document.documentElement,{childList:true,subtree:true});
-                }
-              })();
-              </script>
-              '''
-              h=h.replace('</body>',script+'</body>',1)
-          p.write_text(h)
+          if 'genesis-disaster-toggle' not in s:
+              s += '\n' + toggle + '\n'
+          p.write_text(s)
           PY
           node --check _site/view.js
+          node --check _site/ui.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
