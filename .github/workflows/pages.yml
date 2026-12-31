@@ -37,8 +37,8 @@ jobs:
           sed -n '400,490p' _site/view.js
           echo '--- INDEX HTML FULL SOURCE ---'
           sed -n '1,180p' _site/index.html
-          echo '--- VIEWER SOURCE ---'
-          sed -n '430,485p' _site/view.js
+          echo '--- FOLLOW/CARD LOGIC IN VIEW.JS ---'
+          grep -nE -C 4 'follow|Follow|card|selected|inspect|inspect' _site/view.js | head -n 260 || true
           echo '--- File sizes ---'
           wc -c _site/*.js _site/index.html
       - uses: actions/upload-pages-artifact@v3
