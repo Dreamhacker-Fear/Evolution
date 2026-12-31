@@ -69,11 +69,26 @@ jobs:
               s=s.replace(old,new,1)
           old='return[ng,nb,muts];'
           adaptation="""if(shore&&year()>=220){
-            const pressure=clamp((year()-220)/650,0,1);
+            const yr=year();
+            const pressure=clamp((yr-220)/650,0,1);
             if(rngNext()<.12*pressure)ng[G.gills]=clamp(ng[G.gills]-R(.12,.025),0,1);
             if(rngNext()<.09*pressure)ng[G.limbs]=clamp(ng[G.limbs]+R(.65,.12),0,8);
             if(rngNext()<.05*pressure)ng[G.water]=clamp(ng[G.water]+R(.12,.03),0,1);
             if(rngNext()<.035*pressure)ng[G.terr]=clamp(ng[G.terr]+R(.12,.02),0,1);
+            /* At years 1000 and 1100, selected coastal offspring receive a strong push toward limbs and terrestrial tolerance. */
+            if(yr>=1000){
+              const wave=clamp((yr-1000)/100,0,1);
+              const chance=.42+.36*wave;
+              if(rngNext()<chance)ng[G.limbs]=clamp(ng[G.limbs]+R(1.05,.25),0,8);
+              if(rngNext()<chance*.82)ng[G.terr]=clamp(ng[G.terr]+R(.24,.06),0,1);
+              if(rngNext()<chance*.72)ng[G.gills]=clamp(ng[G.gills]-R(.2,.05),0,1);
+            }
+          }
+          /* Terrestrial commitment is inherited: once a parent crosses the threshold, descendants cannot regain an aquatic body plan. */
+          if(g[G.terr]>=.7){
+            ng[G.terr]=Math.max(ng[G.terr],g[G.terr]);
+            ng[G.gills]=Math.min(ng[G.gills],.18,g[G.gills]);
+            ng[G.limbs]=Math.max(ng[G.limbs],g[G.limbs]);
           }
           return[ng,nb,muts];"""
           if 'if(shore&&year()>=220)' not in s:
