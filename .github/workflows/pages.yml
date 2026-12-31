@@ -98,8 +98,8 @@ jobs:
           view_path = Path('_site/view.js')
           view = view_path.read_text()
           import re
-          view, sheet_n = re.subn(r"\\$\\(['\\"]sheet['\\"]\\)\\.style\\.display\\s*=\\s*['\\"]none['\\"]", "document.getElementById('sheet')?.style && (document.getElementById('sheet').style.display='none')", view, count=1)
-          view, card_n = re.subn(r"\\$\\(['\\"]card['\\"]\\)\\.style\\.display\\s*=\\s*['\\"]none['\\"]", "document.getElementById('card')?.style && (document.getElementById('card').style.display='none')", view, count=1)
+          view, sheet_n = re.subn(r"""\\$\\(['"]sheet['"]\\)\\.style\\.display\\s*=\\s*['"]none['"]""", "document.getElementById('sheet')?.style && (document.getElementById('sheet').style.display='none')", view, count=1)
+          view, card_n = re.subn(r"""\\$\\(['"]card['"]\\)\\.style\\.display\\s*=\\s*['"]none['"]""", "document.getElementById('card')?.style && (document.getElementById('card').style.display='none')", view, count=1)
           if not sheet_n or not card_n:
               raise SystemExit(f'viewer page-element selectors not found (sheet={sheet_n}, card={card_n})')
 
