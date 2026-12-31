@@ -196,6 +196,70 @@ jobs:
               s=s.replace('</body>',script+'\\n</body>',1) if '</body>' in s else s+script
           p.write_text(s)
           PY
+      - name: Restore working navigation and disaster info toggle
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('_site/view.js')
+          s=p.read_text()
+          s=s.replace("btn('follow',()=>{follow=sel.id;followSp=0;view.alt=10}),btn('species',()=>{spOpen=sel.sp;open('species')})",
+                      "btn('follow',()=>{if(!sel)return;follow=sel.id;followSp=0;view.alt=10}),btn('species',()=>{if(!sel)return;spOpen=sel.sp;open('species')})")
+          s=s.replace("function showCard(){\\n  const c=$('card');if(!sel||tab)", "function showCard(){\\n  const c=$('card');if(!c)return;if(!sel||tab)")
+          p.write_text(s)
+
+          p=Path('_site/index.html')
+          h=p.read_text()
+          css = """
+          #genesis-nav-toggle{position:fixed!important;left:14px!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;z-index:99999!important;width:54px!important;height:54px!important;border-radius:14px!important;border:1px solid rgba(255,255,255,.2)!important;background:rgba(12,20,25,.96)!important;color:#f4f7f7!important;font:28px/1 system-ui!important;display:flex!important;align-items:center!important;justify-content:center!important;box-shadow:0 6px 20px #0008!important}
+          #genesis-nav-menu{position:fixed!important;left:14px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;z-index:99998!important;width:min(230px,70vw)!important;max-height:65dvh!important;overflow:auto!important;padding:9px!important;border:1px solid #ffffff30!important;border-radius:14px!important;background:rgba(12,20,25,.97)!important;box-shadow:0 12px 32px #0009!important;display:none}
+          #genesis-nav-menu button{display:block!important;width:100%!important;min-height:42px!important;margin:4px 0!important;padding:9px 12px!important;border:1px solid #ffffff20!important;border-radius:9px!important;background:#1c2a30!important;color:#f4f7f7!important;text-align:left!important;font:14px system-ui!important}
+          """
+          if 'id="genesis-nav-toggle"' not in h:
+              h=h.replace('</head>','<style>'+css+'</style></head>',1)
+              script = r'''
+              <script id="genesis-nav-repair">
+              (() => {
+                const start = () => {
+                  const tabs = document.getElementById('tabs');
+                  if (!tabs || !tabs.querySelector('[data-t]')) return false;
+                  if (document.getElementById('genesis-nav-toggle')) return true;
+                  const toggle=document.createElement('button');
+                  toggle.id='genesis-nav-toggle';toggle.type='button';toggle.textContent='☰';toggle.setAttribute('aria-label','Open navigation');
+                  const menu=document.createElement('nav');menu.id='genesis-nav-menu';menu.setAttribute('aria-label','Main navigation');
+                  const entries=[['world','World'],['species','Species'],['evolution','Evolution'],['stats','Stats'],['events','World disaster info'],['settings','Settings']];
+                  for(const [key,label] of entries){
+                    const b=document.createElement('button');b.type='button';b.textContent=label;
+                    b.addEventListener('click',()=>{
+                      const target=tabs.querySelector('[data-t="'+key+'"]');
+                      if(target)target.click();
+                      menu.style.display='none';toggle.textContent='☰';
+                    });
+                    menu.appendChild(b);
+                  }
+                  toggle.addEventListener('click',()=>{
+                    const open=menu.style.display!=='block';
+                    menu.style.display=open?'block':'none';toggle.textContent=open?'×':'☰';
+                  });
+                  document.body.append(menu,toggle);
+                  document.addEventListener('click',e=>{
+                    if(menu.style.display==='block'&&!menu.contains(e.target)&&e.target!==toggle){
+                      menu.style.display='none';toggle.textContent='☰';
+                    }
+                  });
+                  return true;
+                };
+                if(!start()){
+                  const mo=new MutationObserver(()=>{if(start())mo.disconnect()});
+                  mo.observe(document.documentElement,{childList:true,subtree:true});
+                }
+              })();
+              </script>
+              '''
+              h=h.replace('</body>',script+'</body>',1)
+          p.write_text(h)
+          PY
+          node --check _site/view.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
