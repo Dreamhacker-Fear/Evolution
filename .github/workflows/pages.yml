@@ -102,6 +102,7 @@ jobs:
           for n,line in enumerate(view.splitlines(),1):
               if any(k in line for k in ('openViewer','sheet','card','style.display')):
                   print(f'VIEW:{n}: {line[:1200]}')
+          raise SystemExit('diagnostic stop: inspect actual viewer source in logs')
 
           old_meta = "else if(m.type==='meta'){const before=M.events.at(-1);M=m;"
           new_meta = "else if(m.type==='meta'){const before=M.events.at(-1);M=m;updateDisasterInfo(m);"
