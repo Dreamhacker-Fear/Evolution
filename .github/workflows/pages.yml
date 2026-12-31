@@ -51,9 +51,9 @@ jobs:
           anchor='/* ---------- planet ---------- */'
           if 'function balanceOcean(' not in s:
               if anchor not in s: raise SystemExit('planet section not found')
-              s=s.replace(anchor,helper+'\\n'+anchor,1)
+              s=s.replace(anchor,helper+'\n'+anchor,1)
           old='elev[i]=e;soil[i]=clamp(fbm(x,y,200,9)*1.6-.3,.15,1)}'
-          new=old+'\\n  balanceOcean(elev);'
+          new=old+'\n  balanceOcean(elev);'
           if '  balanceOcean(elev);' not in s:
               if old not in s: raise SystemExit('terrain generation line not found')
               s=s.replace(old,new,1)
@@ -80,7 +80,7 @@ jobs:
               if old not in s: raise SystemExit('mutation return not found')
               s=s.replace(old,adaptation,1)
           old='const[ng,nb,m]=mutate(g,c.b,temp);'
-          new='const x0=i%W,y0=(i/W)|0,coast=wet&&(!isWater(y0*W+wrap(x0-1))||!isWater(y0*W+wrap(x0+1))||(y0>0&&!isWater(i-W))||(y0<H-1&&!isWater(i+W)));\\n      const[ng,nb,m]=mutate(g,c.b,temp,coast);'
+          new='const x0=i%W,y0=(i/W)|0,coast=wet&&(!isWater(y0*W+wrap(x0-1))||!isWater(y0*W+wrap(x0+1))||(y0>0&&!isWater(i-W))||(y0<H-1&&!isWater(i+W)));\n      const[ng,nb,m]=mutate(g,c.b,temp,coast);'
           if new not in s:
               if old not in s: raise SystemExit('offspring mutation call not found')
               s=s.replace(old,new,1)
