@@ -26,6 +26,14 @@ jobs:
           rmdir _site/genesis
           sed -i "s/__BUILD__/$GITHUB_SHA/g" _site/index.html _site/sw.js
           for f in sim host worker view creatures gfx ui; do node --check _site/$f.js; done
+      - name: Inspect disaster info UI hooks
+        run: |
+          echo '--- view.js 450-490 ---'
+          nl -ba _site/view.js | sed -n '445,495p'
+          echo '--- disaster UI and state hooks ---'
+          grep -nEi -C 3 'disaster|eruption|ice age|drought|meteor|storm|event' _site/index.html _site/sim.js _site/host.js _site/ui.js | head -n 320 || true
+          echo '--- panel and button ids ---'
+          grep -oE 'id="[^"]+"' _site/index.html | sort -u
       - name: Separate follow action and compact character viewer
         run: |
           python3 - <<'PY'
