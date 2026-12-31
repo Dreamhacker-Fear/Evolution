@@ -26,10 +26,73 @@ jobs:
           rmdir _site/genesis
           sed -i "s/__BUILD__/$GITHUB_SHA/g" _site/index.html _site/sw.js
           for f in sim host worker view creatures gfx ui; do node --check _site/$f.js; done
-          echo '--- SIMULATION SOURCE FOR LAND/WATER PATCH ---'
-          cat _site/sim.js
-          echo '--- CREATURE SOURCE ---'
-          cat _site/creatures.js
+      - name: Balance oceans and enable gradual coastal evolution
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('_site/sim.js')
+          s=p.read_text()
+          helper = """/* Keep ocean coverage close to Earth's 71%, weighted for spherical latitude. Occupied cells stay put when rebalancing a saved world. */
+          function balanceOcean(elev,preserve,base){
+            const held=preserve&&preserve.length?new Uint8Array(N):null;
+            if(held)for(const c of preserve)if(c&&!c.dead){const x=wrap(c.x|0),y=clamp(c.y|0,0,H-1);held[y*W+x]=1}
+            let total=0,fixed=0;
+            for(let y=0;y<H;y++){const weight=Math.cos((.5-y/H)*Math.PI);for(let x=0;x<W;x++){const i=y*W+x;total+=weight;if(held&&held[i]&&elev[i]>SEA)fixed+=weight}}
+            const target=total*.29;if(fixed>=target)return;
+            let lo=-1.5,hi=1.5;
+            for(let k=0;k<24;k++){const shift=(lo+hi)/2;let land=fixed;
+              for(let y=0;y<H;y++){const weight=Math.cos((.5-y/H)*Math.PI);for(let x=0;x<W;x++){const i=y*W+x;if((!held||!held[i])&&elev[i]+shift>SEA)land+=weight}}
+              if(land>target)hi=shift;else lo=shift;
+            }
+            const shift=(lo+hi)/2;
+            for(let i=0;i<N;i++)if(!held||!held[i]){elev[i]+=shift;if(base)base[i]+=shift}
+          }
+          """
+          anchor='/* ---------- planet ---------- */'
+          if 'function balanceOcean(' not in s:
+              if anchor not in s: raise SystemExit('planet section not found')
+              s=s.replace(anchor,helper+'\\n'+anchor,1)
+          old='elev[i]=e;soil[i]=clamp(fbm(x,y,200,9)*1.6-.3,.15,1)}'
+          new=old+'\\n  balanceOcean(elev);'
+          if '  balanceOcean(elev);' not in s:
+              if old not in s: raise SystemExit('terrain generation line not found')
+              s=s.replace(old,new,1)
+          old='S.geo++}'
+          new='balanceOcean(cells.elev,S.list,cells.elev0);S.geo++}'
+          if new not in s:
+              if old not in s: raise SystemExit('continental drift ending not found')
+              s=s.replace(old,new,1)
+          old='function mutate(g,b,localTemp){'
+          new='function mutate(g,b,localTemp,shore){'
+          if new not in s:
+              if old not in s: raise SystemExit('mutation function not found')
+              s=s.replace(old,new,1)
+          old='return[ng,nb,muts];'
+          adaptation="""if(shore&&year()>=220){
+            const pressure=clamp((year()-220)/650,0,1);
+            if(rngNext()<.12*pressure)ng[G.gills]=clamp(ng[G.gills]-R(.12,.025),0,1);
+            if(rngNext()<.09*pressure)ng[G.limbs]=clamp(ng[G.limbs]+R(.65,.12),0,8);
+            if(rngNext()<.05*pressure)ng[G.water]=clamp(ng[G.water]+R(.12,.03),0,1);
+            if(rngNext()<.035*pressure)ng[G.terr]=clamp(ng[G.terr]+R(.12,.02),0,1);
+          }
+          return[ng,nb,muts];"""
+          if 'if(shore&&year()>=220)' not in s:
+              if old not in s: raise SystemExit('mutation return not found')
+              s=s.replace(old,adaptation,1)
+          old='const[ng,nb,m]=mutate(g,c.b,temp);'
+          new='const x0=i%W,y0=(i/W)|0,coast=wet&&(!isWater(y0*W+wrap(x0-1))||!isWater(y0*W+wrap(x0+1))||(y0>0&&!isWater(i-W))||(y0<H-1&&!isWater(i+W)));\\n      const[ng,nb,m]=mutate(g,c.b,temp,coast);'
+          if new not in s:
+              if old not in s: raise SystemExit('offspring mutation call not found')
+              s=s.replace(old,new,1)
+          old='cells.elev.set(e);S.trees=S.trees||new Float32Array(N);'
+          new='cells.elev.set(e);balanceOcean(cells.elev,S.list,cells.elev0);S.trees=S.trees||new Float32Array(N);'
+          if new not in s:
+              if old not in s: raise SystemExit('saved-world restore line not found')
+              s=s.replace(old,new,1)
+          p.write_text(s)
+          PY
+          node --check _site/sim.js
+          grep -n "balanceOcean\|function mutate\|coast=\|shore&&" _site/sim.js
       - name: Restore original navigation and add live disaster toggle
         run: |
           python3 - <<'PY'
