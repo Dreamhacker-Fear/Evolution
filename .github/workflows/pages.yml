@@ -114,7 +114,8 @@ jobs:
           from pathlib import Path
           p=Path('_site/view.js')
           s=p.read_text()
-          # Keep the archive's original follow handlers unchanged; patching this callback broke follow behavior.\n          toggle = r"""
+          # Keep the archive's original follow handlers unchanged; patching this callback broke follow behavior.
+          toggle = r"""
           /* Persistent disaster info toggle; reads the live simulation meta and event history. */
           (() => {
             if (document.getElementById('genesis-disaster-toggle')) return;
