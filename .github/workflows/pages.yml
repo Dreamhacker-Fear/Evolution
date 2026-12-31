@@ -34,6 +34,14 @@ jobs:
           grep -nEi -C 3 'disaster|eruption|ice age|drought|meteor|storm|event' _site/index.html _site/sim.js _site/host.js _site/ui.js | head -n 320 || true
           echo '--- panel and button ids ---'
           grep -oE 'id="[^"]+"' _site/index.html | sort -u
+      - name: Inspect runtime message routing and viewer markup
+        run: |
+          echo '--- viewer construction ---'
+          nl -ba _site/view.js | sed -n '390,445p'
+          echo '--- message handlers ---'
+          grep -nEi -C 3 'onmessage|addEventListener\(.message|type.?===.?meta|type.?==.?meta|events' _site/*.js | head -n 360 || true
+          echo '--- script tags ---'
+          grep -nE '<script|</body>' _site/index.html
       - name: Separate follow action and compact character viewer
         run: |
           python3 - <<'PY'
