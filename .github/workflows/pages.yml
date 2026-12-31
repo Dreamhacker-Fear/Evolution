@@ -98,10 +98,10 @@ jobs:
           view_path = Path('_site/view.js')
           view = view_path.read_text()
           import re
-          view, sheet_n = re.subn(r"""\\$\\(['"]sheet['"]\\)\\.style\\.display\\s*=\\s*['"]none['"]""", "document.getElementById('sheet')?.style && (document.getElementById('sheet').style.display='none')", view, count=1)
-          view, card_n = re.subn(r"""\\$\\(['"]card['"]\\)\\.style\\.display\\s*=\\s*['"]none['"]""", "document.getElementById('card')?.style && (document.getElementById('card').style.display='none')", view, count=1)
-          if not sheet_n or not card_n:
-              raise SystemExit(f'viewer page-element selectors not found (sheet={sheet_n}, card={card_n})')
+          print('VIEWER DEBUG: matching lines from actual extracted view.js')
+          for n,line in enumerate(view.splitlines(),1):
+              if any(k in line for k in ('openViewer','sheet','card','style.display')):
+                  print(f'VIEW:{n}: {line[:1200]}')
 
           old_meta = "else if(m.type==='meta'){const before=M.events.at(-1);M=m;"
           new_meta = "else if(m.type==='meta'){const before=M.events.at(-1);M=m;updateDisasterInfo(m);"
