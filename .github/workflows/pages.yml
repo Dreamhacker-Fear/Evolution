@@ -83,6 +83,10 @@ jobs:
           PY
           node --check _site/view.js
           node --check _site/ui.js
+          echo '--- DISASTER NOTIFICATION SOURCE ---'
+          grep -nEi 'Tap to see|organisms killed|meteor impact|wildfire sweeps|earthquake|disaster' _site/*.js | head -100 || true
+          echo '--- SETTINGS SOURCE ---'
+          grep -nEi 'settings|setting|preferences|toggle|checkbox' _site/ui.js _site/view.js | head -120 || true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
