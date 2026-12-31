@@ -99,19 +99,21 @@ jobs:
           # Remove the incorrectly added standalone WORLD EVENTS button/panel.
           s=re.sub(r'/\* Persistent disaster info toggle;.*?\}\)\(\);', '', s, flags=re.S)
           # Add a default setting without disturbing the existing saved options.
-          s=re.sub(r'const cfg=\\{', 'const cfg={disasterNotifications:1,', s, count=1) if 'disasterNotifications' not in s else s
-          # sel_ is a local const inside settings(); add the control only AFTER its declaration.
+          if 'disasterNotifications' not in s:
+              s=s.replace('const cfg={', 'const cfg={disasterNotifications:1,', 1)
+          # sel_ is local to settings(); add its control immediately after helper initialization.
           if "sel_('Disaster notifications'" not in s:
               lines=s.splitlines(True)
               start=next((i for i,line in enumerate(lines) if line.lstrip().startswith('settings(box){')),None)
               if start is None: raise SystemExit('Settings renderer not found')
-              pos=next((i for i in range(start+1,min(len(lines),start+12)) if 'const sel_=' in lines[i]),None)
+              pos=next((i for i in range(start+1,min(len(lines),start+16)) if 'const sel_=' in lines[i]),None)
               if pos is None: raise SystemExit('Settings selector helper not found')
-              lines.insert(pos+1, "  sel_('Disaster notifications','disasterNotifications',[[0,'off'],[1,'on']],()=>keep());\\n")
+              lines.insert(pos+1, "  sel_('Disaster notifications','disasterNotifications',[[0,'off'],[1,'on']],()=>keep());\n")
               s=''.join(lines)
-          # The notification renderer must return before creating a banner when disabled.
-          s=re.sub(r'function alertDisaster\\(before\\)\\{if\\(!before(?:\\|\\|cfg\\.disasterNotifications===0)?\\)return;', 'function alertDisaster(before){if(!before||cfg.disasterNotifications===0)return;', s, count=1)
-          if 'cfg.disasterNotifications===0' not in s: raise SystemExit('Could not patch disaster notification guard')
+          # Exact source line confirmed by CI grep; don't depend on a fragile regex.
+          s=s.replace('function alertDisaster(before){if(!before)return;', 'function alertDisaster(before){if(!before||cfg.disasterNotifications===0)return;', 1)
+          if 'function alertDisaster(before){if(!before||cfg.disasterNotifications===0)return;' not in s:
+              raise SystemExit('Could not patch exact alertDisaster source line')
           p.write_text(s)
           PY
           node --check _site/view.js
