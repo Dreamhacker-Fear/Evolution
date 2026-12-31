@@ -26,23 +26,7 @@ jobs:
           rmdir _site/genesis
           sed -i "s/__BUILD__/$GITHUB_SHA/g" _site/index.html _site/sw.js
           for f in sim host worker view creatures gfx ui; do node --check _site/$f.js; done
-      - name: Inspect disaster info UI hooks
-        run: |
-          echo '--- view.js 450-490 ---'
-          nl -ba _site/view.js | sed -n '445,495p'
-          echo '--- disaster UI and state hooks ---'
-          grep -nEi -C 3 'disaster|eruption|ice age|drought|meteor|storm|event' _site/index.html _site/sim.js _site/host.js _site/ui.js | head -n 320 || true
-          echo '--- panel and button ids ---'
-          grep -oE 'id="[^"]+"' _site/index.html | sort -u
-      - name: Inspect runtime message routing and viewer markup
-        run: |
-          echo '--- viewer construction ---'
-          nl -ba _site/view.js | sed -n '390,445p'
-          echo '--- message handlers ---'
-          grep -nEi -C 3 'onmessage|addEventListener\(.message|type.?===.?meta|type.?==.?meta|events' _site/*.js | head -n 360 || true
-          echo '--- script tags ---'
-          grep -nE '<script|</body>' _site/index.html
-      - name: Separate follow action and compact character viewer
+      - name: Fix viewer controls and add disaster status toggle
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -57,8 +41,9 @@ jobs:
           if old_click not in html:
               raise SystemExit('Follow action-card click hook not found')
           html = html.replace(old_click, "if((b.innerText||b.textContent||'').trim().toLowerCase()==='follow'){card.classList.remove('g-creature-open');card.style.display='none';}", 1)
+
           css = """
-          /* GENESIS compact follow action: only the Follow control floats in the centre. */
+          /* Only the Follow action floats at screen centre; the rest of the UI stays in place. */
           #card.g-creature-open{
             position:fixed!important;left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;
             transform:translate(-50%,-50%)!important;width:auto!important;max-width:calc(100vw - 32px)!important;
@@ -84,6 +69,20 @@ jobs:
           #gcv-body,#gcv-stage{height:100%!important;min-height:0!important}
           #gcv-canvas{width:100%!important;height:100%!important}
           body.gcv-active #sheet,body.gcv-active #card{display:none!important}
+          #genesis-disaster-toggle{
+            position:fixed;z-index:90;right:max(10px,env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));
+            min-height:34px;padding:7px 10px;background:var(--bg);border:1px solid var(--line);
+            border-radius:10px;color:var(--fg);font:600 11px/1.2 system-ui;box-shadow:0 5px 18px #0005
+          }
+          #genesis-disaster-panel{
+            position:fixed;z-index:89;right:max(10px,env(safe-area-inset-right));top:calc(52px + env(safe-area-inset-top));
+            width:min(248px,calc(100vw - 20px));max-height:42vh;overflow:auto;padding:11px 12px;
+            background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;
+            box-shadow:0 8px 28px #0008;font:12px/1.45 system-ui;display:none
+          }
+          #genesis-disaster-panel .gd-title{font-size:12px;font-weight:700;margin-bottom:7px}
+          #genesis-disaster-panel .gd-item{padding:6px 0;border-top:1px solid var(--line)}
+          #genesis-disaster-panel .gd-muted{opacity:.68}
           @media(orientation:landscape){
             #gcv-panel{top:48px!important;width:min(168px,24vw)!important;height:min(150px,calc(100dvh - 60px))!important}
           }
@@ -98,35 +97,58 @@ jobs:
 
           view_path = Path('_site/view.js')
           view = view_path.read_text()
-          old_card = "function showCard(){\n  const c=$('card');if(!sel||tab){"
-          new_card = "function showCard(){\n  const c=$('card');if(document.body.classList.contains('gcv-active')){c.style.display='none';return}if(!sel||tab){"
-          if old_card not in view:
-              raise SystemExit('showCard insertion point not found')
-          view = view.replace(old_card, new_card, 1)
-
-          old_open = "function openViewer(){panel.style.display='grid';"
-          new_open = "function openViewer(){document.body.classList.add('gcv-active');document.body.classList.remove('menu','spd');$('sheet').style.display='none';$('card').style.display='none';panel.style.display='grid';"
+          old_open = "function openViewer(){document.body.classList.add('gcv-active');document.body.classList.remove('menu','spd');$('sheet').style.display='none';$('card').style.display='none';panel.style.display='grid';"
+          new_open = "function openViewer(){document.body.classList.add('gcv-active');document.body.classList.remove('menu','spd');const sheet=document.getElementById('sheet'),card=document.getElementById('card');if(sheet)sheet.style.display='none';if(card)card.style.display='none';panel.style.display='grid';"
           if old_open not in view:
-              raise SystemExit('openViewer insertion point not found')
+              raise SystemExit('broken viewer open handler not found')
           view = view.replace(old_open, new_open, 1)
 
-          old_events = "open.addEventListener('click',openViewer);$('close').addEventListener('click',()=>panel.style.display='none');"
-          new_events = """open.addEventListener('click',openViewer);
-          $('close').addEventListener('click',()=>{panel.style.display='none';document.body.classList.remove('gcv-active')});
-          const panelGuard=new MutationObserver(()=>{
-            if(!document.body.classList.contains('gcv-active'))return;
-            const sheet=document.getElementById('sheet'),card=document.getElementById('card');
-            if((sheet&&getComputedStyle(sheet).display!=='none')||(card&&getComputedStyle(card).display!=='none')){
-              panel.style.display='none';document.body.classList.remove('gcv-active');
+          old_meta = "else if(m.type==='meta'){const before=M.events.at(-1);M=m;"
+          new_meta = "else if(m.type==='meta'){const before=M.events.at(-1);M=m;updateDisasterInfo(m);"
+          if old_meta not in view:
+              raise SystemExit('meta update hook not found')
+          view = view.replace(old_meta, new_meta, 1)
+
+          view += """
+          // Compact, optional live disaster status. Reads the simulation's actual meta state.
+          function updateDisasterInfo(meta){
+            let button=document.getElementById('genesis-disaster-toggle');
+            let panel=document.getElementById('genesis-disaster-panel');
+            if(!button){
+              button=document.createElement('button');button.id='genesis-disaster-toggle';
+              button.type='button';button.textContent='WORLD EVENTS';
+              panel=document.createElement('section');panel.id='genesis-disaster-panel';
+              panel.setAttribute('aria-live','polite');
+              button.addEventListener('click',()=>{
+                const show=panel.style.display!=='block';
+                panel.style.display=show?'block':'none';
+                button.setAttribute('aria-expanded',String(show));
+              });
+              document.body.append(button,panel);
             }
-          });
-          panelGuard.observe(document.body,{subtree:true,attributes:true,attributeFilter:['style','class']});"""
-          if old_events not in view:
-              raise SystemExit('viewer event hooks not found')
-          view = view.replace(old_events, new_events, 1)
+            const active=[];
+            if(Number(meta.iceAge)>.015)active.push('Ice age: '+Math.round(Number(meta.iceAge)*100)+'% intensity');
+            if(Number(meta.dry)>.12)active.push('Drought conditions: '+Math.round(Number(meta.dry)*100)+'%');
+            if(Number(meta.ash)>.12)active.push('Volcanic ash in atmosphere: '+Math.round(Number(meta.ash)*100)+'%');
+            if(Number(meta.tempGoal)>2)active.push('Long-term warming: '+Number(meta.tempGoal).toFixed(1)+' °C');
+            if(Number(meta.storms)>0)active.push('Storm systems tracked: '+Math.round(Number(meta.storms)));
+            const recent=(meta.events||[]).slice().reverse().find(e=>/ice age|warming period|drought|volcano|eruption|earthquake|quake|meteor|tsunami|wildfire|storm/i.test(String(e.msg||'')));
+            const rows=active.length?active.map(x=>'<div class="gd-item">'+x+'</div>').join(''):'<div class="gd-item gd-muted">No major disaster conditions detected right now.</div>';
+            const history=recent?'<div class="gd-item gd-muted">Latest event · Year '+Number(recent.y||0)+': '+String(recent.msg||'').replace(/[<>]/g,'')+'</div>':'';
+            panel.innerHTML='<div class="gd-title">Current planetary conditions</div>'+rows+history;
+          }
+          """
           view_path.write_text(view)
+
+          host_path = Path('_site/host.js')
+          host = host_path.read_text()
+          old_host = "post({type:'meta',species:Object.values(S.species),stats:S.stats,events:S.events,firsts:S.firsts,causes:S.causes,births:S.births,deaths:S.deaths,mutations:S.mutations,gtemp:S.gtemp,ash:S.ash,dry:S.dry,maxPop:S.maxPop,mut:S.mut,over:!!S.over,seed:S.seed});"
+          new_host = "post({type:'meta',species:Object.values(S.species),stats:S.stats,events:S.events,firsts:S.firsts,causes:S.causes,births:S.births,deaths:S.deaths,mutations:S.mutations,gtemp:S.gtemp,ash:S.ash,dry:S.dry,iceAge:S.iceAge||0,tempGoal:S.tempGoal||0,storms:(S.storms||[]).length,maxPop:S.maxPop,mut:S.mut,over:!!S.over,seed:S.seed});"
+          if old_host not in host:
+              raise SystemExit('simulation meta payload hook not found')
+          host_path.write_text(host.replace(old_host,new_host,1))
           PY
-          for f in view; do node --check _site/$f.js; done
+          for f in view host; do node --check _site/$f.js; done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
