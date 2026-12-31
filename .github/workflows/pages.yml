@@ -123,6 +123,71 @@ jobs:
               view_path.write_text(view)
           PY
           node --check _site/view.js
+      - name: Keep only the Follow button
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('_site/index.html')
+          s=p.read_text()
+          css = """
+          /* The Follow control is a single floating button, never a full action card. */
+          #genesis-follow-only {
+            position:fixed!important;z-index:180!important;
+            top:calc(88px + env(safe-area-inset-top))!important;
+            right:calc(18px + env(safe-area-inset-right))!important;
+            left:auto!important;bottom:auto!important;
+            display:inline-flex!important;align-items:center!important;justify-content:center!important;
+            width:auto!important;min-width:76px!important;max-width:112px!important;
+            min-height:38px!important;height:38px!important;padding:0 14px!important;
+            margin:0!important;transform:none!important;border-radius:10px!important;
+            font:600 13px/1 system-ui,sans-serif!important;white-space:nowrap!important;
+            background:rgba(20,29,32,.94)!important;color:#f2f5f4!important;
+            border:1px solid rgba(255,255,255,.18)!important;
+            box-shadow:0 5px 16px rgba(0,0,0,.24)!important
+          }
+          """
+          if '</style>' in s and 'The Follow control is a single floating button' not in s:
+              s=s.replace('</style>',css+'\\n</style>',1)
+          elif 'The Follow control is a single floating button' not in s:
+              s=s.replace('</head>','<style>'+css+'</style></head>',1)
+          script = r'''
+          <script id="genesis-follow-only-repair">
+          (() => {
+            const normalize = el => (el?.innerText || el?.textContent || '').trim().toLowerCase();
+            const repair = () => {
+              const candidates = [...document.querySelectorAll('button,[role="button"],a')];
+              const follow = candidates.find(el => normalize(el) === 'follow');
+              if (!follow) return;
+              if (follow.id !== 'genesis-follow-only') {
+                follow.id = 'genesis-follow-only';
+                document.body.appendChild(follow);
+              }
+              // Remove the obsolete follow card/sheet after extracting its live button.
+              for (const id of ['card','sheet']) {
+                const obsolete = document.getElementById(id);
+                if (obsolete && obsolete !== follow && !obsolete.contains(follow)) {
+                  obsolete.style.setProperty('display','none','important');
+                }
+              }
+              let parent = follow.parentElement;
+              while (parent && parent !== document.body) {
+                const txt = normalize(parent);
+                const controls = parent.querySelectorAll('button,[role="button"],a').length;
+                if (controls === 0 && parent.id !== 'genesis-disaster-panel') {
+                  parent.style.setProperty('display','none','important');
+                }
+                parent = parent.parentElement;
+              }
+            };
+            repair();
+            new MutationObserver(repair).observe(document.documentElement,{childList:true,subtree:true});
+          })();
+          </script>
+          '''
+          if 'id="genesis-follow-only-repair"' not in s:
+              s=s.replace('</body>',script+'\\n</body>',1) if '</body>' in s else s+script
+          p.write_text(s)
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
