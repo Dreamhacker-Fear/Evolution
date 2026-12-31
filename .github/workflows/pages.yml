@@ -26,133 +26,103 @@ jobs:
           rmdir _site/genesis
           sed -i "s/__BUILD__/$GITHUB_SHA/g" _site/index.html _site/sw.js
           for f in sim host worker view creatures gfx ui; do node --check _site/$f.js; done
-      - name: Fix viewer controls and add disaster status toggle
+      - name: Repair mobile navigation and viewer guard
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           html_path = Path('_site/index.html')
           html = html_path.read_text()
-          old_keep = "const keep=label==='follow'||label==='close';"
-          if old_keep not in html:
-              raise SystemExit('Follow action-card hook not found')
-          html = html.replace(old_keep, "const keep=label==='follow';", 1)
-          old_click = "if((b.innerText||b.textContent||'').trim().toLowerCase()==='close')card.classList.remove('g-creature-open');"
-          if old_click not in html:
-              raise SystemExit('Follow action-card click hook not found')
-          html = html.replace(old_click, "if((b.innerText||b.textContent||'').trim().toLowerCase()==='follow'){card.classList.remove('g-creature-open');card.style.display='none';}", 1)
-
           css = """
-          /* Only the Follow action floats at screen centre; the rest of the UI stays in place. */
-          #card.g-creature-open{
-            position:fixed!important;left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;
-            transform:translate(-50%,-50%)!important;width:auto!important;max-width:calc(100vw - 32px)!important;
-            max-height:none!important;overflow:visible!important;padding:0!important;margin:0!important;
-            background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;
-            z-index:110!important;opacity:1!important
+          /* Mobile navigation: keep tabs compact, reachable and clear of the status card. */
+          .genesis-mobile-tabs {
+            position:fixed!important;left:max(12px,env(safe-area-inset-left))!important;
+            top:220px!important;right:auto!important;bottom:auto!important;
+            z-index:160!important;width:116px!important;max-width:34vw!important;
+            height:auto!important;max-height:calc(100dvh - 250px)!important;
+            display:flex!important;flex-direction:column!important;align-items:stretch!important;
+            justify-content:flex-start!important;gap:6px!important;overflow-y:auto!important;
+            padding:0!important;margin:0!important;background:transparent!important;
+            border:0!important;box-shadow:none!important;transform:none!important
           }
-          #card.g-creature-open button{
-            display:inline-flex!important;align-items:center;justify-content:center;min-width:104px;min-height:42px;
-            padding:10px 20px!important;border-radius:12px!important;background:var(--acc)!important;
-            color:#06140e!important;border:1px solid #8ce8bf!important;box-shadow:0 8px 26px #0008!important;
-            font-size:14px!important;font-weight:700!important
+          .genesis-mobile-tabs button,.genesis-mobile-tabs [role="button"] {
+            box-sizing:border-box!important;display:flex!important;position:relative!important;
+            inset:auto!important;transform:none!important;width:100%!important;min-width:0!important;
+            max-width:100%!important;height:auto!important;min-height:40px!important;
+            max-height:48px!important;padding:8px 10px!important;margin:0!important;
+            border-radius:10px!important;font-size:13px!important;line-height:1.15!important;
+            white-space:normal!important;overflow:hidden!important;text-overflow:ellipsis!important;
+            justify-content:center!important;align-items:center!important
           }
-          #gcv-panel{
-            position:fixed!important;z-index:65!important;left:max(8px,env(safe-area-inset-left))!important;
-            right:auto!important;top:54px!important;width:min(168px,46vw)!important;height:154px!important;
-            max-height:calc(100dvh - 70px)!important;grid-template-rows:28px 1fr!important;
-            border-radius:12px!important;overflow:hidden!important
+          .genesis-mobile-tab-single {
+            position:fixed!important;left:max(12px,env(safe-area-inset-left))!important;
+            top:220px!important;z-index:160!important;width:116px!important;min-width:0!important;
+            max-width:34vw!important;min-height:40px!important;height:auto!important;
+            padding:8px 10px!important;font-size:13px!important;border-radius:10px!important;
+            transform:none!important
           }
-          #gcv-head{min-height:28px!important;padding:3px 5px 3px 8px!important;font-size:10px!important}
-          #gcv-head strong{font-size:10px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-          #gcv-head button{font-size:10px!important;padding:2px 6px!important;min-height:22px!important}
-          #gcv-body,#gcv-stage{height:100%!important;min-height:0!important}
-          #gcv-canvas{width:100%!important;height:100%!important}
-          body.gcv-active #sheet,body.gcv-active #card{display:none!important}
-          #genesis-disaster-toggle{
-            position:fixed;z-index:90;right:max(10px,env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));
-            min-height:34px;padding:7px 10px;background:var(--bg);border:1px solid var(--line);
-            border-radius:10px;color:var(--fg);font:600 11px/1.2 system-ui;box-shadow:0 5px 18px #0005
-          }
-          #genesis-disaster-panel{
-            position:fixed;z-index:89;right:max(10px,env(safe-area-inset-right));top:calc(52px + env(safe-area-inset-top));
-            width:min(248px,calc(100vw - 20px));max-height:42vh;overflow:auto;padding:11px 12px;
-            background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;
-            box-shadow:0 8px 28px #0008;font:12px/1.45 system-ui;display:none
-          }
-          #genesis-disaster-panel .gd-title{font-size:12px;font-weight:700;margin-bottom:7px}
-          #genesis-disaster-panel .gd-item{padding:6px 0;border-top:1px solid var(--line)}
-          #genesis-disaster-panel .gd-muted{opacity:.68}
-          @media(orientation:landscape){
-            #gcv-panel{top:48px!important;width:min(168px,24vw)!important;height:min(150px,calc(100dvh - 60px))!important}
-          }
-          @media(max-height:420px){
-            #gcv-panel{top:42px!important;height:min(132px,calc(100dvh - 48px))!important}
+          @media(max-height:520px) {
+            .genesis-mobile-tabs,.genesis-mobile-tab-single {top:150px!important;max-height:calc(100dvh - 170px)!important}
           }
           """
-          if '</style>' not in html:
-              raise SystemExit('UI style closing tag not found')
-          html = html.replace('</style>', css + '\n</style>', 1)
+          if '</style>' in html and 'genesis-mobile-tabs' not in html:
+              html = html.replace('</style>', css + '\n</style>', 1)
+          elif 'genesis-mobile-tabs' not in html:
+              html = html.replace('</head>', '<style>' + css + '</style></head>', 1)
+
+          script = """
+          <script id="genesis-mobile-nav-repair">
+          (() => {
+            const fix = () => {
+              const controls = [...document.querySelectorAll('button,[role="button"]')];
+              const species = controls.find(el => (el.innerText || el.textContent || '').trim().toLowerCase() === 'species');
+              if (!species) return;
+              let group = null;
+              let node = species.parentElement;
+              for (let depth = 0; node && depth < 6; depth++, node = node.parentElement) {
+                const buttons = [...node.querySelectorAll('button,[role="button"]')];
+                const text = (node.innerText || node.textContent || '').trim();
+                if (buttons.length >= 2 && buttons.length <= 8 && text.length < 180) {
+                  group = node;
+                  break;
+                }
+              }
+              if (group) {
+                group.classList.add('genesis-mobile-tabs');
+                group.querySelectorAll('button,[role="button"]').forEach(button => {
+                  button.style.setProperty('box-sizing','border-box','important');
+                  button.style.setProperty('width','100%','important');
+                  button.style.setProperty('min-width','0','important');
+                  button.style.setProperty('min-height','40px','important');
+                  button.style.setProperty('height','auto','important');
+                  button.style.setProperty('padding','8px 10px','important');
+                  button.style.setProperty('font-size','13px','important');
+                  button.style.setProperty('transform','none','important');
+                });
+              } else {
+                species.classList.add('genesis-mobile-tab-single');
+              }
+            };
+            fix();
+            new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true});
+          })();
+          </script>
+          """
+          if 'id="genesis-mobile-nav-repair"' not in html:
+              if '</body>' in html:
+                html = html.replace('</body>', script + '\n</body>', 1)
+              else:
+                html += script
           html_path.write_text(html)
 
           view_path = Path('_site/view.js')
           view = view_path.read_text()
-          old_open = "function openViewer(){panel.style.display='grid';"
-          new_open = "function openViewer(){if(!panel)return;panel.style.display='grid';"
-          if old_open not in view:
-              raise SystemExit('viewer open function not found in current source')
-          view = view.replace(old_open, new_open, 1)
-          old_close = "$('close').addEventListener('click',()=>panel.style.display='none');"
-          new_close = "$('close')?.addEventListener('click',()=>{if(panel)panel.style.display='none'});"
-          if old_close in view:
-              view = view.replace(old_close, new_close, 1)
-
-          old_meta = "else if(m.type==='meta'){const before=M.events.at(-1);M=m;"
-          new_meta = "else if(m.type==='meta'){const before=M.events.at(-1);M=m;updateDisasterInfo(m);"
-          if old_meta not in view:
-              raise SystemExit('meta update hook not found')
-          view = view.replace(old_meta, new_meta, 1)
-
-          view += """
-          // Compact, optional live disaster status. Reads the simulation's actual meta state.
-          function updateDisasterInfo(meta){
-            let button=document.getElementById('genesis-disaster-toggle');
-            let panel=document.getElementById('genesis-disaster-panel');
-            if(!button){
-              button=document.createElement('button');button.id='genesis-disaster-toggle';
-              button.type='button';button.textContent='WORLD EVENTS';
-              panel=document.createElement('section');panel.id='genesis-disaster-panel';
-              panel.setAttribute('aria-live','polite');
-              button.addEventListener('click',()=>{
-                const show=panel.style.display!=='block';
-                panel.style.display=show?'block':'none';
-                button.setAttribute('aria-expanded',String(show));
-              });
-              document.body.append(button,panel);
-            }
-            const active=[];
-            if(Number(meta.iceAge)>.015)active.push('Ice age: '+Math.round(Number(meta.iceAge)*100)+'% intensity');
-            if(Number(meta.dry)>.12)active.push('Drought conditions: '+Math.round(Number(meta.dry)*100)+'%');
-            if(Number(meta.ash)>.12)active.push('Volcanic ash in atmosphere: '+Math.round(Number(meta.ash)*100)+'%');
-            if(Number(meta.tempGoal)>2)active.push('Long-term warming: '+Number(meta.tempGoal).toFixed(1)+' °C');
-            if(Number(meta.storms)>0)active.push('Storm systems tracked: '+Math.round(Number(meta.storms)));
-            const recent=(meta.events||[]).slice().reverse().find(e=>/ice age|warming period|drought|volcano|eruption|earthquake|quake|meteor|tsunami|wildfire|storm/i.test(String(e.msg||'')));
-            const rows=active.length?active.map(x=>'<div class="gd-item">'+x+'</div>').join(''):'<div class="gd-item gd-muted">No major disaster conditions detected right now.</div>';
-            const history=recent?'<div class="gd-item gd-muted">Latest event · Year '+Number(recent.y||0)+': '+String(recent.msg||'').replace(/[<>]/g,'')+'</div>':'';
-            panel.innerHTML='<div class="gd-title">Current planetary conditions</div>'+rows+history;
-          }
-          """
-          view_path.write_text(view)
-
-          host_path = Path('_site/host.js')
-          host = host_path.read_text()
-          old_host = "post({type:'meta',species:Object.values(S.species),stats:S.stats,events:S.events,firsts:S.firsts,causes:S.causes,births:S.births,deaths:S.deaths,mutations:S.mutations,gtemp:S.gtemp,ash:S.ash,dry:S.dry,maxPop:S.maxPop,mut:S.mut,over:!!S.over,seed:S.seed});"
-          new_host = "post({type:'meta',species:Object.values(S.species),stats:S.stats,events:S.events,firsts:S.firsts,causes:S.causes,births:S.births,deaths:S.deaths,mutations:S.mutations,gtemp:S.gtemp,ash:S.ash,dry:S.dry,iceAge:S.iceAge||0,tempGoal:S.tempGoal||0,storms:(S.storms||[]).length,maxPop:S.maxPop,mut:S.mut,over:!!S.over,seed:S.seed});"
-          if old_host not in host:
-              raise SystemExit('simulation meta payload hook not found')
-          host_path.write_text(host.replace(old_host,new_host,1))
+          view, count = re.subn(r'(function\s+openViewer\s*\([^)]*\)\s*\{)', r'\1if(!panel)return;', view, count=1)
+          if count:
+              view_path.write_text(view)
           PY
-          for f in view host; do node --check _site/$f.js; done
+          node --check _site/view.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
