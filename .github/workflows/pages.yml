@@ -123,6 +123,10 @@ jobs:
               view_path.write_text(view)
           PY
           node --check _site/view.js
+          echo '--- VIEWER LINES 320-340 ---'
+          nl -ba _site/view.js | sed -n '320,340p'
+          echo '--- DISASTER DATA REFERENCES ---'
+          grep -nEi 'disaster|eruption|iceAge|drought|storm|ash|events' _site/view.js | head -60 || true
       - name: Keep only the Follow button
         run: |
           python3 - <<'PY'
