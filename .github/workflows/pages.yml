@@ -127,6 +127,10 @@ jobs:
           nl -ba _site/view.js | sed -n '320,340p'
           echo '--- DISASTER DATA REFERENCES ---'
           grep -nEi 'disaster|eruption|iceAge|drought|storm|ash|events' _site/view.js | head -60 || true
+          echo '--- VIEWER NAV / MENU ---'
+          nl -ba _site/view.js | sed -n '338,365p'
+          echo '--- HTML BUTTONS AND PANELS ---'
+          grep -nEi 'menu|tabs|hamburger|world.events|events|nav' _site/index.html | head -100 || true
       - name: Keep only the Follow button
         run: |
           python3 - <<'PY'
