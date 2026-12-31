@@ -114,9 +114,7 @@ jobs:
           from pathlib import Path
           p=Path('_site/view.js')
           s=p.read_text()
-          s=s.replace("btn('follow',()=>{follow=sel.id;followSp=0;view.alt=10}),btn('species',()=>{spOpen=sel.sp;open('species')})",
-                      "btn('follow',()=>{if(!sel)return;follow=sel.id;followSp=0;view.alt=10}),btn('species',()=>{if(!sel)return;spOpen=sel.sp;open('species')})")
-          toggle = r"""
+          # Keep the archive's original follow handlers unchanged; patching this callback broke follow behavior.\n          toggle = r"""
           /* Persistent disaster info toggle; reads the live simulation meta and event history. */
           (() => {
             if (document.getElementById('genesis-disaster-toggle')) return;
