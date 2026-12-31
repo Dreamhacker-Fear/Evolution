@@ -89,6 +89,34 @@ jobs:
           nl -ba _site/view.js | sed -n '286,325p'
           nl -ba _site/view.js | sed -n '368,390p'
           grep -nEi 'settings|setting|preferences|toggle|checkbox' _site/ui.js _site/view.js | head -120 || true
+      - name: Put disaster notification control in Settings
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('_site/view.js')
+          s=p.read_text()
+          # Remove the incorrectly added standalone WORLD EVENTS button/panel.
+          s=re.sub(r'/\* Persistent disaster info toggle;.*?\}\)\(\);', '', s, flags=re.S)
+          # Default to visible, preserving the existing behaviour until the user switches it off.
+          s=s.replace('const cfg={disasters:1,', 'const cfg={disasterNotifications:1,disasters:1,', 1)
+          # Add a normal selector alongside the existing Settings selectors.
+          needle='settings(box){'
+          control="settings(box){\n  sel_('Disaster notifications','disasterNotifications',[[0,'off'],[1,'on']],()=>keep());"
+          if needle not in s:
+              raise SystemExit('Settings renderer signature not found')
+          if "sel_('Disaster notifications'" not in s:
+              s=s.replace(needle,control,1)
+          # Stop creating the large in-world alert banners when the setting is off.
+          old='function alertDisaster(before){if(!before)return;'
+          new='function alertDisaster(before){if(!before||cfg.disasterNotifications===0)return;'
+          if old not in s:
+              raise SystemExit('Disaster alert function signature not found')
+          s=s.replace(old,new,1)
+          p.write_text(s)
+          PY
+          node --check _site/view.js
+          grep -n "Disaster notifications\|function alertDisaster" _site/view.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
